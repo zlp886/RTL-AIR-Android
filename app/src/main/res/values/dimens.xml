@@ -1,0 +1,7 @@
+<resources>
+    <dimen name="feature_list_width">180dp</dimen>
+    <dimen name="aircraft_list_width">340dp</dimen>
+    <dimen name="pane_padding">12dp</dimen>
+    <dimen name="map_control_margin">16dp</dimen>
+    <dimen name="map_control_size">48dp</dimen>
+</resources>

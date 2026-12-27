@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- RTL2832U dongles, including RTL-SDR Blog V3/V4 (0bda:2838) and the 0bda:2832 variant. -->
+<resources>
+    <usb-device product-id="10296" vendor-id="3034" />
+    <usb-device product-id="10290" vendor-id="3034" />
+</resources>

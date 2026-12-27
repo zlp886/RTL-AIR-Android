@@ -1,0 +1,49 @@
+# ---- Gradle / build output ----
+.gradle/
+/build/
+/app/build/
+/captures/
+.externalNativeBuild/
+.cxx/
+.kotlin/
+
+# ---- Local machine configuration (contains local paths) ----
+local.properties
+
+# ---- Android Studio / IntelliJ ----
+/.idea/
+*.iml
+
+# ---- Signing keys and credentials: never commit ----
+*.jks
+*.keystore
+*.p12
+*.pem
+*.key
+keystore.properties
+signing.properties
+secrets.properties
+google-services.json
+.env
+.env.*
+
+# ---- Release artifacts ----
+*.apk
+*.aab
+*.ap_
+/app/release/
+/app/debug/
+
+# ---- Logs, dumps, OS files ----
+*.log
+*.hprof
+.DS_Store
+Thumbs.db
+
+# ---- Python tooling (tools/) ----
+__pycache__/
+*.pyc
+.venv/
+
+# ---- AI assistant local settings ----
+.claude/

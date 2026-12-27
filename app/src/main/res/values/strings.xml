@@ -1,0 +1,80 @@
+<resources>
+    <string name="app_name">zlpRTL</string>
+
+    <string name="feature_adsb">ADS-B</string>
+
+    <string name="action_start">连接</string>
+    <string name="action_stop">断开</string>
+    <string name="action_zoom_in">放大地图</string>
+    <string name="action_zoom_out">缩小地图</string>
+
+    <string name="status_idle">未连接</string>
+    <string name="status_no_device">未检测到 RTL-SDR</string>
+    <string name="status_waiting_permission">等待 USB 授权…</string>
+    <string name="status_permission_denied">USB 授权被拒绝</string>
+    <string name="status_starting">正在打开设备…</string>
+    <string name="status_open_failed">打开设备失败</string>
+    <string name="status_running">正在接收 1090 MHz</string>
+    <string name="status_disconnected">设备已断开</string>
+    <string name="stats_format">飞机 %1$d 架 · 报文 %2$d 条（%3$.1f 条/秒）· 已接收 %4$.0f MB</string>
+
+    <string name="action_locate">定位接收点</string>
+    <string name="location_denied">没有定位权限，可以长按地图手动设置接收点</string>
+    <string name="location_unavailable">无法获取当前位置，可以长按地图手动设置接收点</string>
+    <string name="location_set_manually">已把接收点设在这里</string>
+
+    <string name="gain_auto">自动增益</string>
+    <string name="gain_manual">手动增益</string>
+    <string name="gain_value">%1$.1f dB</string>
+    <string name="gain_value_auto">自动</string>
+
+    <string name="empty_title">还没有收到飞机</string>
+    <string name="empty_subtitle">天线要能看到天空,放在窗边或室外</string>
+
+    <string name="aircraft_altitude">%1$d ft</string>
+    <string name="aircraft_speed">%1$d kt</string>
+    <string name="aircraft_heading">%1$d°</string>
+    <string name="aircraft_no_position">无位置</string>
+    <string name="aircraft_on_ground">地面</string>
+    <string name="aircraft_distance">%1$.0f km</string>
+    <string name="aircraft_distance_bearing">%1$.1f km · 方位 %2$d°</string>
+    <string name="aircraft_emergency">紧急</string>
+    <string-array name="emergency_states">
+        <item>无</item>
+        <item>一般紧急情况</item>
+        <item>医疗紧急情况</item>
+        <item>燃油不足</item>
+        <item>通信失效</item>
+        <item>非法干扰</item>
+        <item>飞机迫降</item>
+        <item>保留</item>
+    </string-array>
+    <string name="aircraft_vertical_rate">%1$+d ft/min</string>
+    <string name="aircraft_position">%1$.4f, %2$.4f</string>
+    <string name="aircraft_seen">%1$d 秒前</string>
+    <string name="aircraft_type">%1$s · %2$s</string>
+    <string name="aircraft_military">军用</string>
+    <string name="aircraft_not_in_database">离线数据库中没有这架飞机</string>
+
+    <string name="action_close">关闭</string>
+    <string name="detail_icao">ICAO 地址</string>
+    <string name="detail_callsign">呼号</string>
+    <string name="detail_registration">注册号</string>
+    <string name="detail_type">机型</string>
+    <string name="detail_owner">运营人</string>
+    <string name="detail_year">出厂年份</string>
+    <string name="detail_category">类别</string>
+    <string name="detail_altitude">高度</string>
+    <string name="detail_speed">地速</string>
+    <string name="detail_airspeed">空速</string>
+    <string name="detail_state">状态</string>
+    <string name="detail_distance">距离</string>
+    <string name="detail_squawk">应答机编码</string>
+    <string name="detail_emergency">紧急状态</string>
+    <string name="detail_heading">航向</string>
+    <string name="detail_vertical_rate">升降率</string>
+    <string name="detail_position">位置</string>
+    <string name="detail_messages">报文数</string>
+    <string name="detail_seen">最后更新</string>
+    <string name="aircraft_no_position_yet">%1$s 还没有收到位置报文</string>
+</resources>
