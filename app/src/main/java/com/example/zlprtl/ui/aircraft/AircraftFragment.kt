@@ -8,12 +8,18 @@ import android.graphics.Color
 import android.location.Location
 import android.location.LocationManager
 import android.os.Bundle
+import android.text.InputType
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.widget.EditText
+import android.widget.FrameLayout
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.ColorRes
+import androidx.annotation.DrawableRes
+import androidx.annotation.StringRes
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.content.res.AppCompatResources
 import androidx.core.content.ContextCompat
 import androidx.core.graphics.drawable.toBitmap
@@ -27,9 +33,16 @@ import com.example.zlprtl.R
 import com.example.zlprtl.databinding.FragmentAircraftBinding
 import com.example.zlprtl.databinding.ItemAircraftBinding
 import com.example.zlprtl.databinding.ItemDetailRowBinding
-import com.example.zlprtl.sdr.AdsbReceiver
 import com.example.zlprtl.sdr.Aircraft
+import com.example.zlprtl.sdr.AprsFrequency
+import com.example.zlprtl.sdr.AprsStation
 import com.example.zlprtl.sdr.GeoPoint
+import com.example.zlprtl.sdr.ReceiveMode
+import com.example.zlprtl.sdr.SdrReceiver
+import com.example.zlprtl.sdr.Target
+import com.example.zlprtl.sdr.Vessel
+import java.util.Locale
+import kotlin.math.roundToInt
 import org.json.JSONArray
 import org.json.JSONObject
 import org.maplibre.android.MapLibre
@@ -47,8 +60,9 @@ import org.maplibre.android.style.layers.SymbolLayer
 import org.maplibre.android.style.sources.GeoJsonSource
 
 /**
- * The ADS-B feature: a map of the aircraft heard on 1090 MHz in the centre and the list of
- * received aircraft, with the receiver controls, on the right.
+ * The receiver screen shared by all receive modes: a map of what was heard in the centre and
+ * the list of it, with the receiver controls, on the right. Depending on the mode it shows
+ * aircraft (ADS-B), vessels (AIS) or amateur radio stations (APRS).
  */
 class AircraftFragment : Fragment() {
 
@@ -61,13 +75,14 @@ class AircraftFragment : Fragment() {
     private lateinit var viewModel: AircraftViewModel
 
     private var map: MapLibreMap? = null
-    private var aircraftSource: GeoJsonSource? = null
+    private var targetSource: GeoJsonSource? = null
     private var trailSource: GeoJsonSource? = null
     private var receiverSource: GeoJsonSource? = null
     private var usingFallbackStyle = false
 
-    private var aircraft: List<Aircraft> = emptyList()
-    private var selectedIcao: String? = null
+    private var mode = ReceiveMode.ADSB
+    private var targets: List<Target> = emptyList()
+    private var selectedId: String? = null
     private var gainSteps: List<Int> = emptyList()
     private var trails: Map<String, List<GeoPoint>> = emptyMap()
     private var receiverLocation: GeoPoint? = null
@@ -96,6 +111,7 @@ class AircraftFragment : Fragment() {
 
         setUpMap(savedInstanceState)
         setUpGainControls()
+        setUpFrequencyControl()
 
         viewModel.trails.observe(viewLifecycleOwner) {
             trails = it
@@ -110,31 +126,32 @@ class AircraftFragment : Fragment() {
             requestReceiverLocation()
         }
 
-        val adapter = AircraftAdapter(::onAircraftClicked)
+        val adapter = TargetAdapter(::onTargetClicked)
         binding.recyclerviewAircraft.adapter = adapter
         binding.recyclerviewAircraft.itemAnimator = null
 
-        viewModel.aircraft.observe(viewLifecycleOwner) {
-            aircraft = it
+        viewModel.mode.observe(viewLifecycleOwner) {
+            if (it != mode) viewModel.select(null)
+            mode = it
+            renderMode()
+        }
+        viewModel.targets.observe(viewLifecycleOwner) {
+            targets = it
             adapter.submitList(it)
             binding.emptyView.isVisible = it.isEmpty()
-            renderAircraftOnMap()
+            renderTargetsOnMap()
             renderDetails()
+            renderStats()
         }
-        viewModel.selectedIcao.observe(viewLifecycleOwner) {
-            selectedIcao = it
-            adapter.selectedIcao = it
-            renderAircraftOnMap()
+        viewModel.selectedId.observe(viewLifecycleOwner) {
+            selectedId = it
+            adapter.selectedId = it
+            renderTargetsOnMap()
             renderTrailsOnMap()
             renderDetails()
         }
         binding.buttonCloseDetails.setOnClickListener { viewModel.select(null) }
-        viewModel.stats.observe(viewLifecycleOwner) {
-            binding.textStats.text =
-                getString(
-                    R.string.stats_format, aircraft.size, it.frames, it.framesPerSecond, it.megabytes
-                )
-        }
+        viewModel.stats.observe(viewLifecycleOwner) { renderStats() }
         viewModel.status.observe(viewLifecycleOwner) { status ->
             binding.textStatus.text =
                 listOf(getString(status.messageRes), status.detail).filter { it.isNotEmpty() }
@@ -145,7 +162,7 @@ class AircraftFragment : Fragment() {
             // Reception lives in this process, so keep the tablet awake while it runs.
             root.keepScreenOn = status.running
             binding.buttonToggle.setOnClickListener {
-                if (status.running) AdsbReceiver.stop() else AdsbReceiver.start(requireContext())
+                if (status.running) SdrReceiver.stop() else SdrReceiver.start(requireContext())
             }
         }
         return root
@@ -154,8 +171,8 @@ class AircraftFragment : Fragment() {
     private fun setUpMap(savedInstanceState: Bundle?) {
         binding.mapView.onCreate(savedInstanceState)
         binding.mapView.addOnDidFailLoadingMapListener {
-            // No network for the base map: fall back to a blank one so aircraft still show.
-            if (aircraftSource == null && !usingFallbackStyle) {
+            // No network for the base map: fall back to a blank one so targets still show.
+            if (targetSource == null && !usingFallbackStyle) {
                 usingFallbackStyle = true
                 map?.setStyle(Style.Builder().fromJson(FALLBACK_STYLE_JSON)) { style ->
                     addMapLayers(style, withLabels = false)
@@ -175,14 +192,14 @@ class AircraftFragment : Fragment() {
             }
             mapLibreMap.addOnMapClickListener { point ->
                 val screenPoint = mapLibreMap.projection.toScreenLocation(point)
-                val tapped = mapLibreMap.queryRenderedFeatures(screenPoint, AIRCRAFT_LAYER_ID)
-                    .firstOrNull()?.getStringProperty(PROPERTY_ICAO)
+                val tapped = mapLibreMap.queryRenderedFeatures(screenPoint, TARGET_LAYER_ID)
+                    .firstOrNull()?.getStringProperty(PROPERTY_ID)
                 if (tapped != null) viewModel.select(tapped)
                 tapped != null
             }
             // Fallback when the tablet cannot locate itself: long-press where the antenna is.
             mapLibreMap.addOnMapLongClickListener { point ->
-                AdsbReceiver.setReceiverLocation(
+                SdrReceiver.setReceiverLocation(
                     requireContext(), GeoPoint(point.latitude, point.longitude)
                 )
                 Toast.makeText(requireContext(), R.string.location_set_manually, Toast.LENGTH_SHORT)
@@ -205,17 +222,17 @@ class AircraftFragment : Fragment() {
     }
 
     private fun setUpGainControls() {
-        AdsbReceiver.loadSettings(requireContext())
+        SdrReceiver.loadSettings(requireContext())
 
         binding.checkboxAutoGain.setOnCheckedChangeListener { _, checked ->
             val current = viewModel.gain.value ?: return@setOnCheckedChangeListener
-            AdsbReceiver.setGain(requireContext(), current.copy(auto = checked))
+            SdrReceiver.setGain(requireContext(), current.copy(auto = checked))
         }
         binding.sliderGain.addOnChangeListener { _, value, fromUser ->
             val current = viewModel.gain.value
             val step = gainSteps.getOrNull(value.toInt())
             if (fromUser && current != null && step != null) {
-                AdsbReceiver.setGain(requireContext(), current.copy(tenthDb = step))
+                SdrReceiver.setGain(requireContext(), current.copy(tenthDb = step))
             }
         }
         viewModel.gainSteps.observe(viewLifecycleOwner) {
@@ -224,6 +241,91 @@ class AircraftFragment : Fragment() {
         }
         viewModel.gain.observe(viewLifecycleOwner) { renderGain() }
     }
+
+    /**
+     * APRS uses a different frequency in each region and two modem speeds, so the user picks
+     * the frequency from a list or types it in, and switches the speed with a button.
+     */
+    private fun setUpFrequencyControl() {
+        viewModel.aprsFrequencyHz.observe(viewLifecycleOwner) {
+            binding.buttonFrequency.text = getString(R.string.aprs_frequency_value, formatMhz(it))
+        }
+        binding.buttonFrequency.setOnClickListener { showFrequencyChoices() }
+
+        viewModel.aprsBaud.observe(viewLifecycleOwner) {
+            binding.buttonBaud.text = getString(R.string.aprs_baud_value, it)
+        }
+        binding.buttonBaud.setOnClickListener {
+            val rates = SdrReceiver.APRS_BAUD_RATES
+            val next = rates[(rates.indexOf(viewModel.aprsBaud.value) + 1) % rates.size]
+            SdrReceiver.setAprsBaud(requireContext(), next)
+        }
+    }
+
+    /** The common frequencies, with manual entry as the last choice. */
+    private fun showFrequencyChoices() {
+        val presets = AprsFrequency.ALL
+        val items = presets.map {
+            getString(R.string.aprs_frequency_item, formatMhz(it.hz), getString(it.regionRes))
+        } + getString(R.string.aprs_frequency_custom)
+        // A frequency that was typed in matches no preset and selects the manual entry.
+        val current = presets.indexOfFirst { it.hz == viewModel.aprsFrequencyHz.value }
+            .let { if (it < 0) presets.size else it }
+        AlertDialog.Builder(requireContext())
+            .setTitle(R.string.action_aprs_frequency)
+            .setSingleChoiceItems(items.toTypedArray(), current) { dialog, which ->
+                dialog.dismiss()
+                if (which < presets.size) {
+                    SdrReceiver.setAprsFrequency(requireContext(), presets[which].hz)
+                } else {
+                    showFrequencyInput()
+                }
+            }
+            .show()
+    }
+
+    private fun showFrequencyInput() {
+        val context = requireContext()
+        val input = EditText(context).apply {
+            inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
+            setHint(R.string.aprs_frequency_input_hint)
+            setText(viewModel.aprsFrequencyHz.value?.let(::formatMhz).orEmpty())
+            setSelectAllOnFocus(true)
+        }
+        val margin = resources.getDimensionPixelSize(R.dimen.pane_padding)
+        val container = FrameLayout(context).apply {
+            setPadding(margin, margin, margin, 0)
+            addView(input)
+        }
+        AlertDialog.Builder(context)
+            .setTitle(R.string.aprs_frequency_input_title)
+            .setView(container)
+            .setPositiveButton(R.string.action_ok) { _, _ ->
+                val range = SdrReceiver.TUNING_RANGE_HZ
+                val hz = input.text.toString().trim().toDoubleOrNull()
+                    ?.takeIf { it.isFinite() && it < Int.MAX_VALUE / 1e6 }
+                    ?.let { (it * 1e6).roundToInt() }
+                if (hz != null && hz in range) {
+                    SdrReceiver.setAprsFrequency(context, hz)
+                } else {
+                    Toast.makeText(
+                        context,
+                        getString(
+                            R.string.aprs_frequency_invalid,
+                            range.first / 1_000_000, range.last / 1_000_000
+                        ),
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+            }
+            .setNegativeButton(R.string.action_cancel, null)
+            .show()
+        input.requestFocus()
+    }
+
+    /** Megahertz with three decimals, or four when the frequency needs them. */
+    private fun formatMhz(hz: Int): String =
+        String.format(Locale.US, "%.4f", hz / 1e6).let { if (it.endsWith("0")) it.dropLast(1) else it }
 
     private fun renderGain() {
         val setting = viewModel.gain.value ?: return
@@ -241,6 +343,27 @@ class AircraftFragment : Fragment() {
         } else {
             getString(R.string.gain_value, gainSteps[index] / 10.0)
         }
+    }
+
+    /** Adapts the parts of the screen that are worded or scaled differently in each mode. */
+    private fun renderMode() {
+        val ui = ModeUi.of(mode)
+        binding.buttonFrequency.isVisible = mode == ReceiveMode.APRS
+        binding.buttonBaud.isVisible = mode == ReceiveMode.APRS
+        binding.emptyIcon.setImageResource(ui.icon)
+        // The aircraft silhouette points up; lay it on its side as if in level flight.
+        binding.emptyIcon.rotation = if (mode == ReceiveMode.ADSB) 90f else 0f
+        binding.emptyTitle.setText(ui.emptyTitle)
+        binding.emptySubtitle.setText(ui.emptySubtitle)
+        renderReceiverOnMap()
+        renderStats()
+    }
+
+    private fun renderStats() {
+        val stats = viewModel.stats.value ?: return
+        binding.textStats.text = getString(
+            ModeUi.of(mode).stats, targets.size, stats.frames, stats.framesPerSecond, stats.megabytes
+        )
     }
 
     private fun requestReceiverLocation() {
@@ -294,14 +417,14 @@ class AircraftFragment : Fragment() {
     private fun onReceiverLocated(location: Location) {
         val firstFix = receiverLocation == null
         val point = GeoPoint(location.latitude, location.longitude)
-        AdsbReceiver.setReceiverLocation(requireContext(), point)
+        SdrReceiver.setReceiverLocation(requireContext(), point)
         if (firstFix) {
             map?.animateCamera(CameraUpdateFactory.newLatLng(LatLng(point.lat, point.lon)))
         }
     }
 
     private fun addMapLayers(style: Style, withLabels: Boolean) {
-        // Bottom to top: range rings and receiver, trails, aircraft.
+        // Bottom to top: range rings and receiver, trails, targets.
         val receiver = GeoJsonSource(RECEIVER_SOURCE_ID)
         style.addSource(receiver)
         style.addLayer(
@@ -350,13 +473,18 @@ class AircraftFragment : Fragment() {
         )
         trailSource = trail
 
-        style.addImage(ICON_NORMAL, planeBitmap(R.color.aircraft_marker))
-        style.addImage(ICON_SELECTED, planeBitmap(R.color.aircraft_marker_selected))
+        // One marker per kind of target, each in a normal and a selected colour.
+        for (ui in ModeUi.entries) {
+            style.addImage(ui.markerName(false), markerBitmap(ui.icon, R.color.aircraft_marker))
+            style.addImage(
+                ui.markerName(true), markerBitmap(ui.icon, R.color.aircraft_marker_selected)
+            )
+        }
 
-        val source = GeoJsonSource(AIRCRAFT_SOURCE_ID)
+        val source = GeoJsonSource(TARGET_SOURCE_ID)
         style.addSource(source)
 
-        val layer = SymbolLayer(AIRCRAFT_LAYER_ID, AIRCRAFT_SOURCE_ID).withProperties(
+        val layer = SymbolLayer(TARGET_LAYER_ID, TARGET_SOURCE_ID).withProperties(
             PropertyFactory.iconImage(Expression.get(PROPERTY_ICON)),
             PropertyFactory.iconRotate(Expression.get(PROPERTY_HEADING)),
             PropertyFactory.iconRotationAlignment(Property.ICON_ROTATION_ALIGNMENT_MAP),
@@ -379,10 +507,10 @@ class AircraftFragment : Fragment() {
         }
         style.addLayer(layer)
 
-        aircraftSource = source
+        targetSource = source
         renderReceiverOnMap()
         renderTrailsOnMap()
-        renderAircraftOnMap()
+        renderTargetsOnMap()
     }
 
     private fun point(location: GeoPoint) = JSONArray().put(location.lon).put(location.lat)
@@ -396,13 +524,13 @@ class AircraftFragment : Fragment() {
     private fun featureCollection(features: JSONArray) =
         JSONObject().put("type", "FeatureCollection").put("features", features).toString()
 
-    /** The receiver as a dot, with range rings every 50 km around it. */
+    /** The receiver as a dot, with range rings around it at distances that suit the mode. */
     private fun renderReceiverOnMap() {
         val source = receiverSource ?: return
         val features = JSONArray()
         receiverLocation?.let { receiver ->
             features.put(feature("Point", point(receiver)))
-            for (radiusKm in RANGE_RINGS_KM) {
+            for (radiusKm in ModeUi.of(mode).rangeRingsKm) {
                 val ring = JSONArray()
                 for (step in 0..RING_SEGMENTS) {
                     ring.put(point(receiver.destination(radiusKm, step * 360.0 / RING_SEGMENTS)))
@@ -413,120 +541,63 @@ class AircraftFragment : Fragment() {
         source.setGeoJson(featureCollection(features))
     }
 
-    /** The path each aircraft has flown since it was first heard. */
+    /** The path each target has travelled since it was first heard. */
     private fun renderTrailsOnMap() {
         val source = trailSource ?: return
         val features = JSONArray()
-        for ((icao, points) in trails) {
+        for ((id, points) in trails) {
             if (points.size < 2) continue
             val line = JSONArray()
             points.forEach { line.put(point(it)) }
             features.put(
+                feature("LineString", line, JSONObject().put(PROPERTY_SELECTED, id == selectedId))
+            )
+        }
+        source.setGeoJson(featureCollection(features))
+    }
+
+    private fun markerBitmap(@DrawableRes icon: Int, @ColorRes color: Int): Bitmap {
+        val drawable = AppCompatResources.getDrawable(requireContext(), icon)!!.mutate()
+        drawable.setTint(ContextCompat.getColor(requireContext(), color))
+        val size = (MARKER_SIZE_DP * resources.displayMetrics.density).toInt()
+        return drawable.toBitmap(size, size)
+    }
+
+    /** Pushes every target with a known position to the map as GeoJSON points. */
+    private fun renderTargetsOnMap() {
+        val source = targetSource ?: return
+        val features = JSONArray()
+        for (target in targets) {
+            val position = target.position ?: continue
+            val ui = ModeUi.of(target)
+            features.put(
                 feature(
-                    "LineString", line, JSONObject().put(PROPERTY_SELECTED, icao == selectedIcao)
+                    "Point",
+                    point(position),
+                    JSONObject()
+                        .put(PROPERTY_ID, target.id)
+                        .put(PROPERTY_LABEL, target.title())
+                        .put(PROPERTY_HEADING, if (ui.rotates) target.headingDeg ?: 0 else 0)
+                        .put(PROPERTY_ICON, ui.markerName(target.id == selectedId))
                 )
             )
         }
         source.setGeoJson(featureCollection(features))
     }
 
-    private fun planeBitmap(@ColorRes color: Int): Bitmap {
-        val drawable = AppCompatResources.getDrawable(requireContext(), R.drawable.ic_plane)!!.mutate()
-        drawable.setTint(ContextCompat.getColor(requireContext(), color))
-        val size = (MARKER_SIZE_DP * resources.displayMetrics.density).toInt()
-        return drawable.toBitmap(size, size)
-    }
-
-    /** Pushes every aircraft with a known position to the map as GeoJSON points. */
-    private fun renderAircraftOnMap() {
-        val source = aircraftSource ?: return
-        val features = JSONArray()
-        for (a in aircraft) {
-            if (a.lat == null || a.lon == null) continue
-            features.put(
-                JSONObject()
-                    .put("type", "Feature")
-                    .put(
-                        "geometry",
-                        JSONObject().put("type", "Point")
-                            .put("coordinates", JSONArray().put(a.lon).put(a.lat))
-                    )
-                    .put(
-                        "properties",
-                        JSONObject()
-                            .put(PROPERTY_ICAO, a.icao)
-                            .put(PROPERTY_LABEL, a.displayName())
-                            .put(PROPERTY_HEADING, a.headingDeg ?: 0)
-                            .put(
-                                PROPERTY_ICON,
-                                if (a.icao == selectedIcao) ICON_SELECTED else ICON_NORMAL
-                            )
-                    )
-            )
-        }
-        source.setGeoJson(
-            JSONObject().put("type", "FeatureCollection").put("features", features).toString()
-        )
-    }
-
-    /** Shows what is known about the selected aircraft: database facts first, then live data. */
+    /** Shows what is known about the selected target: static facts first, then live data. */
     private fun renderDetails() {
-        val selected = aircraft.firstOrNull { it.icao == selectedIcao }
+        val selected = targets.firstOrNull { it.id == selectedId }
         binding.detailsPanel.isVisible = selected != null
         if (selected == null) return
 
-        val info = selected.info
-        binding.textDetailTitle.text = selected.displayName()
-        binding.textDetailSubtitle.text = when {
-            info == null -> getString(R.string.aircraft_not_in_database)
-            info.typeDescription.isNotEmpty() -> info.typeDescription
-            else -> info.typeCode
-        }
+        binding.textDetailTitle.text = selected.title()
+        binding.textDetailSubtitle.text = selected.detailSubtitle(requireContext())
         binding.textDetailSubtitle.isVisible = binding.textDetailSubtitle.text.isNotEmpty()
 
-        val type = info?.let {
-            when {
-                it.typeCode.isEmpty() -> it.typeDescription
-                it.typeDescription.isEmpty() -> it.typeCode
-                else -> getString(R.string.aircraft_type, it.typeCode, it.typeDescription)
-            }
-        }
-        val rows = listOf(
-            R.string.detail_icao to selected.icao,
-            R.string.detail_callsign to selected.callsign,
-            R.string.detail_registration to info?.registration,
-            R.string.detail_type to type,
-            R.string.detail_owner to info?.owner,
-            R.string.detail_year to info?.year,
-            R.string.detail_category to
-                getString(R.string.aircraft_military).takeIf { info?.military == true },
-            R.string.detail_squawk to selected.squawk,
-            R.string.detail_emergency to resources.getStringArray(R.array.emergency_states)
-                .getOrNull(selected.emergency).takeIf { selected.emergency != 0 },
-            R.string.detail_state to
-                getString(R.string.aircraft_on_ground).takeIf { selected.onGround },
-            R.string.detail_distance to selected.distanceKm?.let {
-                getString(R.string.aircraft_distance_bearing, it, selected.bearingDeg ?: 0)
-            },
-            R.string.detail_altitude to
-                selected.altitudeFt?.takeIf { !selected.onGround }
-                    ?.let { getString(R.string.aircraft_altitude, it) },
-            (if (selected.speedIsAirspeed) R.string.detail_airspeed else R.string.detail_speed) to
-                selected.speedKt?.let { getString(R.string.aircraft_speed, it) },
-            R.string.detail_heading to
-                selected.headingDeg?.let { getString(R.string.aircraft_heading, it) },
-            R.string.detail_vertical_rate to
-                selected.verticalRateFpm?.let { getString(R.string.aircraft_vertical_rate, it) },
-            R.string.detail_position to if (selected.lat != null && selected.lon != null) {
-                getString(R.string.aircraft_position, selected.lat, selected.lon)
-            } else {
-                getString(R.string.aircraft_no_position)
-            },
-            R.string.detail_messages to selected.messages.toString(),
-            R.string.detail_seen to getString(R.string.aircraft_seen, selected.ageMs / 1000),
-        ).filter { !it.second.isNullOrEmpty() }
+        val rows = selected.detailRows(requireContext())
 
-        // Reuse the row views: this runs every second while an aircraft is selected.
+        // Reuse the row views: this runs every second while a target is selected.
         val container = binding.detailsRows
         while (container.childCount > rows.size) container.removeViewAt(container.childCount - 1)
         while (container.childCount < rows.size) {
@@ -539,14 +610,13 @@ class AircraftFragment : Fragment() {
         }
     }
 
-    private fun onAircraftClicked(clicked: Aircraft) {
-        viewModel.select(clicked.icao)
-        if (clicked.lat == null || clicked.lon == null) {
+    private fun onTargetClicked(clicked: Target) {
+        viewModel.select(clicked.id)
+        val position = clicked.position
+        if (position == null) {
             Toast.makeText(
                 requireContext(),
-                getString(
-                    R.string.aircraft_no_position_yet, clicked.displayName()
-                ),
+                getString(R.string.aircraft_no_position_yet, clicked.title()),
                 Toast.LENGTH_SHORT
             ).show()
             return
@@ -554,7 +624,7 @@ class AircraftFragment : Fragment() {
         val map = map ?: return
         val zoom = maxOf(map.cameraPosition.zoom, FOCUS_MIN_ZOOM)
         map.animateCamera(
-            CameraUpdateFactory.newLatLngZoom(LatLng(clicked.lat, clicked.lon), zoom)
+            CameraUpdateFactory.newLatLngZoom(LatLng(position.lat, position.lon), zoom)
         )
     }
 
@@ -589,7 +659,7 @@ class AircraftFragment : Fragment() {
     }
 
     override fun onDestroyView() {
-        aircraftSource = null
+        targetSource = null
         trailSource = null
         receiverSource = null
         map = null
@@ -599,74 +669,96 @@ class AircraftFragment : Fragment() {
         _binding = null
     }
 
-    class AircraftAdapter(private val onClick: (Aircraft) -> Unit) :
-        ListAdapter<Aircraft, AircraftViewHolder>(object : DiffUtil.ItemCallback<Aircraft>() {
+    /** What differs between the receive modes on this screen. */
+    private enum class ModeUi(
+        @DrawableRes val icon: Int,
+        /** Whether the map marker has a direction and turns with the target's heading. */
+        val rotates: Boolean,
+        @StringRes val stats: Int,
+        @StringRes val emptyTitle: Int,
+        @StringRes val emptySubtitle: Int,
+        val rangeRingsKm: List<Double>,
+    ) {
+        AIRCRAFT(
+            R.drawable.ic_plane, true, R.string.stats_format,
+            R.string.empty_title, R.string.empty_subtitle, listOf(50.0, 100.0, 150.0, 200.0),
+        ),
+        VESSEL(
+            R.drawable.ic_ship, true, R.string.stats_format_ais,
+            R.string.empty_title_ais, R.string.empty_subtitle_ais, listOf(10.0, 20.0, 40.0, 60.0),
+        ),
+        STATION(
+            R.drawable.ic_station, false, R.string.stats_format_aprs,
+            R.string.empty_title_aprs, R.string.empty_subtitle_aprs, listOf(10.0, 25.0, 50.0, 100.0),
+        );
 
-            override fun areItemsTheSame(oldItem: Aircraft, newItem: Aircraft): Boolean =
-                oldItem.icao == newItem.icao
+        /** Name of this kind's marker image in the map style. */
+        fun markerName(selected: Boolean) = name.lowercase() + if (selected) "-selected" else ""
 
-            override fun areContentsTheSame(oldItem: Aircraft, newItem: Aircraft): Boolean =
+        companion object {
+            fun of(mode: ReceiveMode) = when (mode) {
+                ReceiveMode.ADSB -> AIRCRAFT
+                ReceiveMode.AIS -> VESSEL
+                ReceiveMode.APRS -> STATION
+            }
+
+            fun of(target: Target) = when (target) {
+                is Aircraft -> AIRCRAFT
+                is Vessel -> VESSEL
+                is AprsStation -> STATION
+            }
+        }
+    }
+
+    class TargetAdapter(private val onClick: (Target) -> Unit) :
+        ListAdapter<Target, TargetViewHolder>(object : DiffUtil.ItemCallback<Target>() {
+
+            override fun areItemsTheSame(oldItem: Target, newItem: Target): Boolean =
+                oldItem::class == newItem::class && oldItem.id == newItem.id
+
+            override fun areContentsTheSame(oldItem: Target, newItem: Target): Boolean =
                 oldItem == newItem
         }) {
 
-        var selectedIcao: String? = null
+        var selectedId: String? = null
             set(value) {
                 if (field == value) return
                 val previous = field
                 field = value
-                currentList.forEachIndexed { index, aircraft ->
-                    if (aircraft.icao == previous || aircraft.icao == value) {
+                currentList.forEachIndexed { index, target ->
+                    if (target.id == previous || target.id == value) {
                         notifyItemChanged(index)
                     }
                 }
             }
 
-        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): AircraftViewHolder {
+        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): TargetViewHolder {
             val binding =
                 ItemAircraftBinding.inflate(LayoutInflater.from(parent.context), parent, false)
-            return AircraftViewHolder(binding, onClick)
+            return TargetViewHolder(binding, onClick)
         }
 
-        override fun onBindViewHolder(holder: AircraftViewHolder, position: Int) {
-            val aircraft = getItem(position)
-            holder.bind(aircraft, aircraft.icao == selectedIcao)
+        override fun onBindViewHolder(holder: TargetViewHolder, position: Int) {
+            val target = getItem(position)
+            holder.bind(target, target.id == selectedId)
         }
     }
 
-    class AircraftViewHolder(
+    class TargetViewHolder(
         private val binding: ItemAircraftBinding,
-        private val onClick: (Aircraft) -> Unit,
+        private val onClick: (Target) -> Unit,
     ) : RecyclerView.ViewHolder(binding.root) {
 
-        fun bind(aircraft: Aircraft, selected: Boolean) {
-            val context = binding.root.context
-            binding.textCallsign.text = aircraft.displayName()
-            binding.textIcao.text = aircraft.icao
-            binding.textDetails.text = listOfNotNull(
-                (context.getString(R.string.aircraft_emergency) + " " + aircraft.squawk.orEmpty())
-                    .trim().takeIf { aircraft.isEmergency },
-                aircraft.info?.typeCode?.takeIf { it.isNotEmpty() },
-                if (aircraft.onGround) {
-                    context.getString(R.string.aircraft_on_ground)
-                } else {
-                    aircraft.altitudeFt?.let { context.getString(R.string.aircraft_altitude, it) }
-                },
-                aircraft.distanceKm?.let { context.getString(R.string.aircraft_distance, it) },
-                aircraft.speedKt?.let { context.getString(R.string.aircraft_speed, it) },
-                aircraft.headingDeg?.let { context.getString(R.string.aircraft_heading, it) },
-                context.getString(R.string.aircraft_no_position)
-                    .takeIf { aircraft.lat == null || aircraft.lon == null },
-            ).joinToString(" · ")
+        fun bind(target: Target, selected: Boolean) {
+            binding.textCallsign.text = target.title()
+            binding.textIcao.text = target.code()
+            binding.textDetails.text = target.summary(binding.root.context)
             binding.root.isActivated = selected
-            binding.root.setOnClickListener { onClick(aircraft) }
+            binding.root.setOnClickListener { onClick(target) }
         }
     }
 
     private companion object {
-        /** Callsign if the aircraft has sent one, else its registration, else the ICAO address. */
-        fun Aircraft.displayName(): String =
-            callsign.ifEmpty { info?.registration.orEmpty() }.ifEmpty { icao }
-
         /** Free OpenStreetMap vector style that needs no API key. */
         const val MAP_STYLE_URL = "https://tiles.openfreemap.org/styles/liberty"
         const val LABEL_FONT = "Noto Sans Regular"
@@ -678,11 +770,9 @@ class AircraftFragment : Fragment() {
         const val FOCUS_MIN_ZOOM = 9.0
         const val MARKER_SIZE_DP = 32
 
-        const val AIRCRAFT_SOURCE_ID = "aircraft"
-        const val AIRCRAFT_LAYER_ID = "aircraft-layer"
-        const val ICON_NORMAL = "plane"
-        const val ICON_SELECTED = "plane-selected"
-        const val PROPERTY_ICAO = "icao"
+        const val TARGET_SOURCE_ID = "targets"
+        const val TARGET_LAYER_ID = "target-layer"
+        const val PROPERTY_ID = "id"
         const val PROPERTY_LABEL = "label"
         const val PROPERTY_HEADING = "heading"
         const val PROPERTY_ICON = "icon"
@@ -693,7 +783,6 @@ class AircraftFragment : Fragment() {
         const val RANGE_RING_LAYER_ID = "range-ring-layer"
         const val TRAIL_SOURCE_ID = "trails"
         const val TRAIL_LAYER_ID = "trail-layer"
-        val RANGE_RINGS_KM = listOf(50.0, 100.0, 150.0, 200.0)
         const val RING_SEGMENTS = 72
     }
 }

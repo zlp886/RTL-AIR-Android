@@ -50,10 +50,10 @@ data class Aircraft(
     val lon: Double?,
     val altitudeFt: Int?,
     val speedKt: Int?,
-    val headingDeg: Int?,
+    override val headingDeg: Int?,
     val verticalRateFpm: Int?,
-    val ageMs: Long,
-    val messages: Int,
+    override val ageMs: Long,
+    override val messages: Int,
     val onGround: Boolean = false,
     /** Transponder code as four digits, e.g. "7700"; null until the aircraft has sent it. */
     val squawk: String? = null,
@@ -61,13 +61,13 @@ data class Aircraft(
     val emergency: Int = 0,
     /** True if [speedKt] and [headingDeg] are airspeed and heading rather than ground values. */
     val speedIsAirspeed: Boolean = false,
-    /** Distance and bearing from the receiver; null without a position or receiver location. */
-    val distanceKm: Double? = null,
-    val bearingDeg: Int? = null,
+    override val distanceKm: Double? = null,
+    override val bearingDeg: Int? = null,
     /** Registration, type and owner from the offline database; null if the airframe is unknown. */
     val info: AircraftInfo? = null,
-) {
-    val position: GeoPoint? get() = if (lat != null && lon != null) GeoPoint(lat, lon) else null
+) : Target {
+    override val id: String get() = icao
+    override val position: GeoPoint? get() = if (lat != null && lon != null) GeoPoint(lat, lon) else null
 
     /** Declared emergency, or one of the emergency transponder codes 7500 / 7600 / 7700. */
     val isEmergency: Boolean get() = emergency != 0 || squawk in EMERGENCY_SQUAWKS

@@ -36,9 +36,11 @@ target_compile_definitions(rtlsdr PUBLIC rtlsdr_STATIC)
 target_compile_options(rtlsdr PRIVATE -w)
 target_link_libraries(rtlsdr PUBLIC usb)
 
-# --- App: ADS-B decoder + JNI bridge ---
+# --- App: ADS-B, AIS and APRS decoders + JNI bridge ---
 add_library(zlprtl SHARED
     adsb_decoder.cpp
+    ais_decoder.cpp
+    aprs_decoder.cpp
     native_bridge.cpp)
 target_link_libraries(zlprtl PRIVATE rtlsdr log)
 target_link_options(zlprtl PRIVATE -Wl,-z,max-page-size=16384)

@@ -3,26 +3,30 @@ package com.example.zlprtl.ui.aircraft
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.ViewModel
-import com.example.zlprtl.sdr.AdsbReceiver
-import com.example.zlprtl.sdr.Aircraft
 import com.example.zlprtl.sdr.GeoPoint
+import com.example.zlprtl.sdr.ReceiveMode
+import com.example.zlprtl.sdr.SdrReceiver
+import com.example.zlprtl.sdr.Target
 
 class AircraftViewModel : ViewModel() {
 
-    val status: LiveData<AdsbReceiver.Status> = AdsbReceiver.status
-    val stats: LiveData<AdsbReceiver.Stats> = AdsbReceiver.stats
-    val aircraft: LiveData<List<Aircraft>> = AdsbReceiver.aircraft
-    val gain: LiveData<AdsbReceiver.GainSetting> = AdsbReceiver.gain
-    val gainSteps: LiveData<List<Int>> = AdsbReceiver.gainSteps
-    val trails: LiveData<Map<String, List<GeoPoint>>> = AdsbReceiver.trails
-    val receiverLocation: LiveData<GeoPoint?> = AdsbReceiver.receiverLocation
+    val status: LiveData<SdrReceiver.Status> = SdrReceiver.status
+    val stats: LiveData<SdrReceiver.Stats> = SdrReceiver.stats
+    val mode: LiveData<ReceiveMode> = SdrReceiver.mode
+    val aprsFrequencyHz: LiveData<Int> = SdrReceiver.aprsFrequencyHz
+    val aprsBaud: LiveData<Int> = SdrReceiver.aprsBaud
+    val targets: LiveData<List<Target>> = SdrReceiver.targets
+    val gain: LiveData<SdrReceiver.GainSetting> = SdrReceiver.gain
+    val gainSteps: LiveData<List<Int>> = SdrReceiver.gainSteps
+    val trails: LiveData<Map<String, List<GeoPoint>>> = SdrReceiver.trails
+    val receiverLocation: LiveData<GeoPoint?> = SdrReceiver.receiverLocation
 
-    private val _selectedIcao = MutableLiveData<String?>(null)
+    private val _selectedId = MutableLiveData<String?>(null)
 
-    /** ICAO address of the aircraft highlighted in the list and on the map. */
-    val selectedIcao: LiveData<String?> = _selectedIcao
+    /** [Target.id] of the aircraft, vessel or station highlighted in the list and on the map. */
+    val selectedId: LiveData<String?> = _selectedId
 
-    fun select(icao: String?) {
-        _selectedIcao.value = icao
+    fun select(id: String?) {
+        _selectedId.value = id
     }
 }

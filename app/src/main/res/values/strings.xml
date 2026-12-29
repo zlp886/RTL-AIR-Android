@@ -1,7 +1,9 @@
 <resources>
     <string name="app_name">zlpRTL</string>
 
-    <string name="feature_adsb">ADS-B</string>
+    <string name="feature_adsb">ADS-B 飞机</string>
+    <string name="feature_ais">AIS 船舶</string>
+    <string name="feature_aprs">APRS 电台</string>
 
     <string name="action_start">连接</string>
     <string name="action_stop">断开</string>
@@ -15,8 +17,30 @@
     <string name="status_starting">正在打开设备…</string>
     <string name="status_open_failed">打开设备失败</string>
     <string name="status_running">正在接收 1090 MHz</string>
+    <string name="status_running_ais">正在接收 AIS 162 MHz</string>
+    <string name="status_running_aprs">正在接收 APRS</string>
     <string name="status_disconnected">设备已断开</string>
     <string name="stats_format">飞机 %1$d 架 · 报文 %2$d 条（%3$.1f 条/秒）· 已接收 %4$.0f MB</string>
+    <string name="stats_format_ais">船舶 %1$d 艘 · 报文 %2$d 条（%3$.1f 条/秒）· 已接收 %4$.0f MB</string>
+    <string name="stats_format_aprs">电台 %1$d 个 · 数据包 %2$d 个（%3$.1f 个/秒）· 已接收 %4$.0f MB</string>
+
+    <string name="action_aprs_frequency">APRS 频率</string>
+    <string name="aprs_frequency_value">%1$s MHz</string>
+    <string name="aprs_frequency_item">%1$s MHz · %2$s</string>
+    <string name="aprs_frequency_custom">手动输入…</string>
+    <string name="aprs_frequency_input_title">输入频率(MHz)</string>
+    <string name="aprs_frequency_input_hint">例如 144.640</string>
+    <string name="aprs_frequency_invalid">请输入 %1$d 到 %2$d MHz 之间的频率</string>
+    <string name="action_ok">确定</string>
+    <string name="action_cancel">取消</string>
+    <string name="action_aprs_baud">APRS 速率</string>
+    <string name="aprs_baud_value">%1$d bps</string>
+    <string name="aprs_region_japan_china">日本、中国</string>
+    <string name="aprs_region_japan_9600">日本(9600 bps)</string>
+    <string name="aprs_region_north_america">北美</string>
+    <string name="aprs_region_europe">欧洲</string>
+    <string name="aprs_region_australia">澳大利亚</string>
+    <string name="aprs_region_new_zealand">新西兰</string>
 
     <string name="action_locate">定位接收点</string>
     <string name="location_denied">没有定位权限，可以长按地图手动设置接收点</string>
@@ -30,6 +54,10 @@
 
     <string name="empty_title">还没有收到飞机</string>
     <string name="empty_subtitle">天线要能看到天空,放在窗边或室外</string>
+    <string name="empty_title_ais">还没有收到船舶</string>
+    <string name="empty_subtitle_ais">需要 162 MHz 的 VHF 天线,在海边或港口附近、能看到水面的地方才收得到</string>
+    <string name="empty_title_aprs">还没有收到 APRS 电台</string>
+    <string name="empty_subtitle_aprs">需要 144 MHz 的 VHF 天线,并选对所在地区的频率。电台通常隔几分钟到几十分钟才发一次</string>
 
     <string name="aircraft_altitude">%1$d ft</string>
     <string name="aircraft_speed">%1$d kt</string>
@@ -77,4 +105,76 @@
     <string name="detail_messages">报文数</string>
     <string name="detail_seen">最后更新</string>
     <string name="aircraft_no_position_yet">%1$s 还没有收到位置报文</string>
+
+    <string name="vessel_speed">%1$.1f kt</string>
+    <string name="vessel_course">%1$.0f°</string>
+    <string name="vessel_size">%1$d × %2$d m</string>
+    <string name="vessel_draught">%1$.1f m</string>
+    <string name="vessel_kind_class_a">A 类船舶</string>
+    <string name="vessel_kind_class_b">B 类船舶</string>
+    <string name="vessel_kind_base_station">岸基台站</string>
+    <string name="vessel_kind_aid_to_navigation">航标</string>
+    <string name="detail_mmsi">MMSI</string>
+    <string name="detail_imo">IMO 编号</string>
+    <string name="detail_ship_type">船舶类型</string>
+    <string name="detail_nav_status">航行状态</string>
+    <string name="detail_destination">目的地</string>
+    <string name="detail_size">长 × 宽</string>
+    <string name="detail_draught">吃水</string>
+    <string name="detail_course">对地航向</string>
+    <string name="detail_true_heading">船首向</string>
+    <string-array name="nav_statuses">
+        <item>在航(机动船)</item>
+        <item>锚泊</item>
+        <item>失去控制</item>
+        <item>操纵能力受限</item>
+        <item>吃水受限</item>
+        <item>系泊</item>
+        <item>搁浅</item>
+        <item>从事捕捞</item>
+        <item>在航(帆船)</item>
+        <item>保留</item>
+        <item>保留</item>
+        <item>拖带(船尾)</item>
+        <item>顶推或旁拖</item>
+        <item>保留</item>
+        <item>搜救示位信号</item>
+        <item>未定义</item>
+    </string-array>
+    <string name="ship_type_fishing">渔船</string>
+    <string name="ship_type_towing">拖带船</string>
+    <string name="ship_type_dredging">疏浚或水下作业船</string>
+    <string name="ship_type_diving">潜水作业船</string>
+    <string name="ship_type_military">军用船舶</string>
+    <string name="ship_type_sailing">帆船</string>
+    <string name="ship_type_pleasure">游艇</string>
+    <string name="ship_type_high_speed">高速船</string>
+    <string name="ship_type_pilot">引航船</string>
+    <string name="ship_type_search_rescue">搜救船</string>
+    <string name="ship_type_tug">拖轮</string>
+    <string name="ship_type_port_tender">港口供应船</string>
+    <string name="ship_type_law_enforcement">执法船</string>
+    <string name="ship_type_medical">医疗船</string>
+    <string name="ship_type_passenger">客船</string>
+    <string name="ship_type_cargo">货船</string>
+    <string name="ship_type_tanker">油轮</string>
+    <string name="ship_type_wing_in_ground">地效翼船</string>
+    <string name="ship_type_other">其他船舶</string>
+
+    <string name="aprs_symbol_car">汽车</string>
+    <string name="aprs_symbol_house">固定电台</string>
+    <string name="aprs_symbol_weather">气象站</string>
+    <string name="aprs_symbol_digipeater">数字中继</string>
+    <string name="aprs_symbol_person">步行</string>
+    <string name="aprs_symbol_bicycle">自行车</string>
+    <string name="aprs_symbol_truck">卡车</string>
+    <string name="aprs_symbol_boat">船</string>
+    <string name="aprs_symbol_aircraft">飞机</string>
+    <string name="aprs_symbol_balloon">气球</string>
+    <string name="aprs_symbol_gateway">网关</string>
+    <string name="detail_station_type">类型</string>
+    <string name="detail_station_speed">速度</string>
+    <string name="detail_path">转发路径</string>
+    <string name="detail_software">目的地址</string>
+    <string name="detail_comment">附言</string>
 </resources>
