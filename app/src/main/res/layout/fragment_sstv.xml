@@ -1,0 +1,198 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:baselineAligned="false"
+    android:orientation="horizontal"
+    tools:context=".ui.sstv.SstvFragment">
+
+    <!-- Centre: the picture as it arrives, the controls underneath. -->
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_weight="1"
+        android:orientation="vertical">
+
+        <ImageView
+            android:id="@+id/image_picture"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:background="@android:color/black"
+            android:contentDescription="@string/sstv_picture"
+            android:scaleType="fitCenter" />
+
+        <TextView
+            android:id="@+id/text_state"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:paddingHorizontal="@dimen/pane_padding"
+            android:paddingTop="8dp"
+            android:textAppearance="?attr/textAppearanceSubtitle1"
+            tools:text="正在接收图片:第 120 / 240 行" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingHorizontal="@dimen/pane_padding">
+
+            <TextView
+                android:id="@+id/text_signal"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:textAppearance="?attr/textAppearanceBody2"
+                tools:text="有信号 · -32 dB · 频偏 +7.2 kHz" />
+
+            <ProgressBar
+                android:id="@+id/progress_signal"
+                style="?android:attr/progressBarStyleHorizontal"
+                android:layout_width="200dp"
+                android:layout_height="wrap_content"
+                android:contentDescription="@string/airband_signal_level"
+                android:max="100"
+                tools:progress="45" />
+        </LinearLayout>
+
+        <!-- Frequency, recording, and the gain: automatic or a manual tuner gain step. -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingHorizontal="@dimen/pane_padding">
+
+            <Button
+                android:id="@+id/button_frequency"
+                style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginEnd="12dp"
+                android:contentDescription="@string/sstv_frequency_title"
+                tools:text="437.550 MHz" />
+
+            <CheckBox
+                android:id="@+id/checkbox_auto_record"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginEnd="12dp"
+                android:text="@string/sstv_auto_record" />
+
+            <CheckBox
+                android:id="@+id/checkbox_auto_gain"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/gain_auto" />
+
+            <com.google.android.material.slider.Slider
+                android:id="@+id/slider_gain"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="12dp"
+                android:layout_weight="1"
+                android:contentDescription="@string/gain_manual"
+                android:stepSize="1"
+                android:valueFrom="0"
+                android:valueTo="28"
+                app:labelBehavior="gone"
+                app:tickVisible="false" />
+
+            <TextView
+                android:id="@+id/text_gain"
+                android:layout_width="72dp"
+                android:layout_height="wrap_content"
+                android:gravity="end"
+                android:textAppearance="?attr/textAppearanceBody2"
+                tools:text="49.6 dB" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/text_hint"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:paddingHorizontal="@dimen/pane_padding"
+            android:paddingVertical="6dp"
+            android:text="@string/sstv_hint"
+            android:textAppearance="?attr/textAppearanceCaption" />
+    </LinearLayout>
+
+    <!-- Right: receiver status, connect button and the pictures received so far. -->
+    <LinearLayout
+        android:layout_width="@dimen/aircraft_list_width"
+        android:layout_height="match_parent"
+        android:orientation="vertical"
+        android:paddingHorizontal="@dimen/pane_padding">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingVertical="8dp">
+
+            <TextView
+                android:id="@+id/text_status"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:paddingEnd="8dp"
+                android:textAppearance="?attr/textAppearanceBody2"
+                tools:ignore="RtlSymmetry"
+                tools:text="@string/status_no_device" />
+
+            <Button
+                android:id="@+id/button_toggle"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/action_start" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/text_pictures_title"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="@string/sstv_pictures_title"
+                android:textAppearance="?attr/textAppearanceCaption" />
+
+            <!-- Decodes a recording of an earlier pass again. -->
+            <Button
+                android:id="@+id/button_decode"
+                style="@style/Widget.MaterialComponents.Button.TextButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/sstv_decode_recording" />
+        </LinearLayout>
+
+        <FrameLayout
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1">
+
+            <androidx.recyclerview.widget.RecyclerView
+                android:id="@+id/recyclerview_pictures"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                app:layoutManager="LinearLayoutManager"
+                tools:listitem="@layout/item_sstv_picture" />
+
+            <TextView
+                android:id="@+id/text_empty"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center"
+                android:text="@string/sstv_pictures_empty"
+                android:textAppearance="?attr/textAppearanceCaption" />
+        </FrameLayout>
+    </LinearLayout>
+</LinearLayout>

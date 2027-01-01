@@ -40,6 +40,9 @@ target_link_libraries(rtlsdr PUBLIC usb)
 add_library(zlprtl SHARED
     adsb_decoder.cpp
     ais_decoder.cpp
+        am_receiver.cpp
+        sstv_decoder.cpp
+        sstv_receiver.cpp
     aprs_decoder.cpp
     native_bridge.cpp)
 target_link_libraries(zlprtl PRIVATE rtlsdr log)

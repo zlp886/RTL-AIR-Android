@@ -1,10 +1,12 @@
 // JNI bridge: opens the RTL-SDR from an Android USB file descriptor, streams I/Q into the
-// decoder of the selected receive mode (ADS-B, AIS or APRS) and exposes its table.
+// decoder of the selected receive mode (ADS-B, AIS, APRS, airband voice or space station
+// pictures) and exposes its table, audio or pictures.
 #include <jni.h>
 
 #include <android/log.h>
 #include <unistd.h>
 
+#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <cstdio>
@@ -16,8 +18,10 @@
 
 #include "adsb_decoder.h"
 #include "ais_decoder.h"
+#include "am_receiver.h"
 #include "aprs_decoder.h"
 #include "rtl-sdr.h"
+#include "sstv_receiver.h"
 
 #define TAG "zlpRTL"
 #define LOGI(...) __android_log_print(ANDROID_LOG_INFO, TAG, __VA_ARGS__)
@@ -29,12 +33,16 @@ namespace {
 constexpr int kModeAdsb = 0;
 constexpr int kModeAis = 1;
 constexpr int kModeAprs = 2;
+constexpr int kModeAirband = 3;
+constexpr int kModeSstv = 4;
 
 constexpr uint32_t kAdsbFreqHz = 1090000000;
 constexpr uint32_t kAdsbSampleRate = 2000000;
 constexpr uint32_t kAdsbBufferBytes = 16 * 16384;
 // The narrow-band modes run at a much lower sample rate: smaller transfers keep the delay short.
 constexpr uint32_t kNarrowBufferBytes = 4 * 16384;
+// Voice is heard live, so it gets the shortest transfers: 28 ms each.
+constexpr uint32_t kVoiceBufferBytes = 16384;
 
 std::mutex g_lock;                 // guards start/stop
 rtlsdr_dev_t *g_dev = nullptr;
@@ -45,6 +53,8 @@ std::atomic<int> g_mode{kModeAdsb};
 AdsbDecoder g_decoder;
 AisDecoder g_ais;
 AprsDecoder g_aprs;
+AmReceiver g_am;
+SstvReceiver g_sstv;
 std::string g_tunerInfo;
 std::vector<int> g_gains;          // tuner gain steps in tenths of a dB, ascending
 
@@ -80,6 +90,12 @@ void onSamples(unsigned char *buf, uint32_t len, void *) {
             break;
         case kModeAprs:
             g_aprs.processIQ(buf, len, nowMs());
+            break;
+        case kModeAirband:
+            g_am.processIQ(buf, len);
+            break;
+        case kModeSstv:
+            g_sstv.processIQ(buf, len);
             break;
         default:
             g_decoder.processIQ(buf, len, nowMs());
@@ -120,13 +136,17 @@ void stopLocked() {
 }
 
 // Where the dongle is tuned for the given mode. freqHz is the channel the user chose and
-// only matters for APRS, whose frequency differs between regions.
+// only matters for the modes in which the user picks it: APRS, airband voice and pictures.
 uint32_t centerFreqHz(int mode, uint32_t freqHz) {
     switch (mode) {
         case kModeAis:
             return AisDecoder::kCenterFreqHz;
         case kModeAprs:
             return freqHz - AprsDecoder::kTuneOffsetHz;
+        case kModeAirband:
+            return freqHz - AmReceiver::kTuneOffsetHz;
+        case kModeSstv:
+            return freqHz - SstvReceiver::kTuneOffsetHz;
         default:
             return kAdsbFreqHz;
     }
@@ -242,9 +262,9 @@ void appendStations(std::string &out, int64_t now) {
 
 extern "C" {
 
-// Returns 0 on success, negative on failure. mode is one of the kMode constants; freqHz and
-// baud (1200 or 9600) are the APRS frequency and modem and are ignored by the other modes;
-// gainTenthDb < 0 selects automatic gain.
+// Returns 0 on success, negative on failure. mode is one of the kMode constants; freqHz is
+// the APRS, airband or picture channel and baud (1200 or 9600) the APRS modem, both ignored by the
+// modes they do not apply to; gainTenthDb < 0 selects automatic gain.
 JNIEXPORT jint JNICALL
 Java_com_example_zlprtl_sdr_RtlSdrNative_start(JNIEnv *, jobject, jint fd, jint mode,
                                                jint freqHz, jint baud, jint gainTenthDb,
@@ -266,7 +286,8 @@ Java_com_example_zlprtl_sdr_RtlSdrNative_start(JNIEnv *, jobject, jint fd, jint 
                   " (tuner " + std::to_string(rtlsdr_get_tuner_type(g_dev)) + ")";
     LOGI("opened: %s", g_tunerInfo.c_str());
 
-    const bool narrow = mode == kModeAis || mode == kModeAprs;
+    const bool voice = mode == kModeAirband || mode == kModeSstv;
+    const bool narrow = mode == kModeAis || mode == kModeAprs || voice;
     const uint32_t sampleRate = narrow ? static_cast<uint32_t>(FmChannel::kInputRate)
                                        : kAdsbSampleRate;
     const uint32_t center = centerFreqHz(mode, static_cast<uint32_t>(freqHz));
@@ -293,10 +314,13 @@ Java_com_example_zlprtl_sdr_RtlSdrNative_start(JNIEnv *, jobject, jint fd, jint 
     g_ais.reset();
     g_aprs.reset();
     g_aprs.setBaud(baud);
+    g_am.reset();
+    g_sstv.reset();
     g_mode = mode;
     g_bytes = 0;
     g_running = true;
-    const uint32_t bufferBytes = narrow ? kNarrowBufferBytes : kAdsbBufferBytes;
+    const uint32_t bufferBytes = voice ? kVoiceBufferBytes
+                                 : narrow ? kNarrowBufferBytes : kAdsbBufferBytes;
     g_reader = std::thread([bufferBytes] {
         int rc = rtlsdr_read_async(g_dev, onSamples, nullptr, 0, bufferBytes);
         LOGI("read loop ended: %d", rc);
@@ -318,13 +342,72 @@ Java_com_example_zlprtl_sdr_RtlSdrNative_setGain(JNIEnv *, jobject, jint gainTen
     applyGainLocked(gainTenthDb);
 }
 
-// Retunes to another APRS frequency while receiving; ignored in the other modes.
+// Retunes to another APRS, airband or picture channel while receiving; ignored in the
+// other modes.
 JNIEXPORT void JNICALL
 Java_com_example_zlprtl_sdr_RtlSdrNative_setFrequency(JNIEnv *, jobject, jint freqHz) {
     std::lock_guard<std::mutex> lock(g_lock);
-    if (!g_dev || g_mode.load() != kModeAprs) return;
-    rtlsdr_set_center_freq(g_dev, centerFreqHz(kModeAprs, static_cast<uint32_t>(freqHz)));
-    LOGI("APRS frequency: %.4f MHz", freqHz / 1e6);
+    const int mode = g_mode.load();
+    if (!g_dev || (mode != kModeAprs && mode != kModeAirband && mode != kModeSstv)) return;
+    rtlsdr_set_center_freq(g_dev, centerFreqHz(mode, static_cast<uint32_t>(freqHz)));
+    LOGI("frequency: %.4f MHz", freqHz / 1e6);
+}
+
+// With the squelch on, airband audio is silent while nobody is transmitting.
+JNIEXPORT void JNICALL
+Java_com_example_zlprtl_sdr_RtlSdrNative_setSquelch(JNIEnv *, jobject, jboolean enabled) {
+    g_am.setSquelch(enabled);
+}
+
+// Fills the array with the audio of the airband or picture receiver (16 kHz mono) and
+// returns the number of samples, which is 0 if none arrived within a tenth of a second.
+JNIEXPORT jint JNICALL
+Java_com_example_zlprtl_sdr_RtlSdrNative_readAudio(JNIEnv *env, jobject, jshortArray out) {
+    int16_t samples[2048];
+    const size_t capacity = std::min<size_t>(env->GetArrayLength(out), 2048);
+    const size_t n = g_mode.load() == kModeSstv ? g_sstv.readAudio(samples, capacity, 100)
+                                                : g_am.readAudio(samples, capacity, 100);
+    if (n > 0) env->SetShortArrayRegion(out, 0, static_cast<jsize>(n), samples);
+    return static_cast<jint>(n);
+}
+
+// Copies a space station picture into the array, which must hold 320 x 240 pixels
+// (0xAARRGGBB). With completed false it is the picture being received and the result is
+// the number of its lines that have arrived; with completed true it is the last finished
+// picture and the result is how many have been finished. A result of 0 means there is no
+// such picture and nothing was copied.
+JNIEXPORT jint JNICALL
+Java_com_example_zlprtl_sdr_RtlSdrNative_sstvPicture(JNIEnv *env, jobject, jintArray out,
+                                                     jboolean completed) {
+    constexpr int kPixels = SstvDecoder::kWidth * SstvDecoder::kHeight;
+    if (env->GetArrayLength(out) < kPixels) return 0;
+    std::vector<uint32_t> pixels(kPixels);
+    const int result = completed ? g_sstv.decoder().copyCompleted(pixels.data())
+                                 : g_sstv.decoder().copyCurrent(pixels.data());
+    if (result > 0) {
+        env->SetIntArrayRegion(out, 0, kPixels, reinterpret_cast<const jint *>(pixels.data()));
+    }
+    return result;
+}
+
+// Decodes a recording (16 kHz mono) and copies the pictures found in it into the array,
+// 320 x 240 pixels each, oldest first, as many as fit. Returns how many were copied.
+// Works on its own decoder, so it can run while the receiver is doing something else.
+JNIEXPORT jint JNICALL
+Java_com_example_zlprtl_sdr_RtlSdrNative_sstvDecodeRecording(JNIEnv *env, jobject,
+                                                             jshortArray audio, jintArray out) {
+    constexpr int kPixels = SstvDecoder::kWidth * SstvDecoder::kHeight;
+    const auto capacity = static_cast<size_t>(env->GetArrayLength(out) / kPixels);
+    const auto count = static_cast<size_t>(env->GetArrayLength(audio));
+    if (capacity == 0 || count == 0) return 0;
+    std::vector<int16_t> samples(count);
+    env->GetShortArrayRegion(audio, 0, static_cast<jsize>(count), samples.data());
+    const auto pictures = SstvDecoder::decodeRecording(samples.data(), count, capacity);
+    for (size_t k = 0; k < pictures.size(); k++) {
+        env->SetIntArrayRegion(out, static_cast<jsize>(k * kPixels), kPixels,
+                               reinterpret_cast<const jint *>(pictures[k].data()));
+    }
+    return static_cast<jint>(pictures.size());
 }
 
 // Switches the APRS modem between 1200 and 9600 baud; may be called while receiving.
@@ -358,7 +441,11 @@ Java_com_example_zlprtl_sdr_RtlSdrNative_setReceiverPosition(JNIEnv *, jobject, 
 
 // UTF-8 text. Line 1:  S|running|megabytesReceived|frames|deviceInfo
 // Then one line per aircraft, vessel or APRS station, depending on the mode; see the
-// append functions above. Returned as bytes because APRS comments are arbitrary text that
+// append functions above. Airband voice has a single line instead:
+//   R|channelLevelDb|carrierPresent(0/1)
+// and so have space station pictures:
+//   T|levelDb|signalPresent(0/1)|signalOffsetHz|linesOfPictureInProgress|picturesFinished
+// Returned as bytes because APRS comments are arbitrary text that
 // is not always valid UTF-8.
 JNIEXPORT jbyteArray JNICALL
 Java_com_example_zlprtl_sdr_RtlSdrNative_snapshot(JNIEnv *env, jobject) {
@@ -385,6 +472,17 @@ Java_com_example_zlprtl_sdr_RtlSdrNative_snapshot(JNIEnv *env, jobject) {
             break;
         case kModeAprs:
             appendStations(out, now);
+            break;
+        case kModeAirband:
+            std::snprintf(line, sizeof(line), "R|%.1f|%d\n", g_am.levelDb(),
+                          g_am.signalPresent() ? 1 : 0);
+            out += line;
+            break;
+        case kModeSstv:
+            std::snprintf(line, sizeof(line), "T|%.1f|%d|%.0f|%d|%d\n", g_sstv.levelDb(),
+                          g_sstv.signalPresent() ? 1 : 0, g_sstv.offsetHz(),
+                          g_sstv.decoder().currentLines(), g_sstv.decoder().completedCount());
+            out += line;
             break;
         default:
             appendAircraft(out, now);

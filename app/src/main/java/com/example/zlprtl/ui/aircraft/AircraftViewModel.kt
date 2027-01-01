@@ -15,6 +15,7 @@ class AircraftViewModel : ViewModel() {
     val mode: LiveData<ReceiveMode> = SdrReceiver.mode
     val aprsFrequencyHz: LiveData<Int> = SdrReceiver.aprsFrequencyHz
     val aprsBaud: LiveData<Int> = SdrReceiver.aprsBaud
+    val onlineEnabled: LiveData<Boolean> = SdrReceiver.onlineEnabled
     val targets: LiveData<List<Target>> = SdrReceiver.targets
     val gain: LiveData<SdrReceiver.GainSetting> = SdrReceiver.gain
     val gainSteps: LiveData<List<Int>> = SdrReceiver.gainSteps

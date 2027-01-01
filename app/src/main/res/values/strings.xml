@@ -4,6 +4,7 @@
     <string name="feature_adsb">ADS-B 飞机</string>
     <string name="feature_ais">AIS 船舶</string>
     <string name="feature_aprs">APRS 电台</string>
+    <string name="feature_airband">航空无线</string>
 
     <string name="action_start">连接</string>
     <string name="action_stop">断开</string>
@@ -19,10 +20,105 @@
     <string name="status_running">正在接收 1090 MHz</string>
     <string name="status_running_ais">正在接收 AIS 162 MHz</string>
     <string name="status_running_aprs">正在接收 APRS</string>
+    <string name="feature_iss">空间站信息</string>
+    <string name="iss_refresh">更新轨道</string>
+    <string name="iss_orbit_none">还没有轨道数据,需要联网下载一次</string>
+    <string name="iss_orbit_loading">正在下载轨道数据…</string>
+    <string name="iss_orbit_age_hours">轨道数据:%1$d 小时前测定 · 来自 CelesTrak</string>
+    <string name="iss_orbit_age_days">轨道数据:%1$d 天前测定 · 来自 CelesTrak</string>
+    <string name="iss_orbit_old">%1$s · 数据较旧,过境时间可能不准,请更新</string>
+    <string name="iss_orbit_failed">%1$s · 更新失败</string>
+    <string name="iss_passes_title">未来 3 天的过境(最高仰角 10° 以上)</string>
+    <string name="iss_needs_location">请先设置接收点:\n长按地图上你所在的位置</string>
+    <string name="iss_no_passes">未来 3 天没有合适的过境</string>
+    <string name="iss_headline_overhead">正在过境 · 还剩 %1$s</string>
+    <string name="iss_headline_next">下次过境 %1$s 后</string>
+    <string name="iss_headline_none">国际空间站</string>
+    <string name="iss_now_position">星下点 %1$.1f°, %2$.1f° · 高度 %3$.0f km</string>
+    <string name="iss_now_look">仰角 %1$.0f° · 方位 %2$.0f°(%3$s)· 距离 %4$.0f km</string>
+    <string name="iss_now_below">在地平线以下(仰角 %1$.0f°),距离 %2$.0f km</string>
+    <string name="iss_now_doppler">应收频率 %1$.4f MHz(%2$+.1f kHz)/ %3$.4f MHz(%4$+.1f kHz)</string>
+    <string name="iss_pass_max">最高 %1$.0f°</string>
+    <string name="iss_pass_details">%1$s · 持续 %2$d 分 %3$02d 秒 · %4$s → %5$s</string>
+    <string name="iss_pass_good">好</string>
+    <string name="iss_pass_fair">一般</string>
+    <string name="iss_pass_low">偏低</string>
+    <string-array name="compass_directions">
+        <item>北</item>
+        <item>东北</item>
+        <item>东</item>
+        <item>东南</item>
+        <item>南</item>
+        <item>西南</item>
+        <item>西</item>
+        <item>西北</item>
+    </string-array>
+    <string name="feature_sstv">空间站图片</string>
+    <string name="status_running_sstv">正在接收</string>
+    <string name="sstv_frequency_title">接收频率</string>
+    <string name="sstv_frequency_uhf">%1$s MHz(本次活动)</string>
+    <string name="sstv_frequency_vhf">%1$s MHz(以往活动)</string>
+    <string name="sstv_frequency_hint">例如 437.550</string>
+    <string name="sstv_state_idle">未连接</string>
+    <string name="sstv_state_waiting">等待信号… 空间站过境时才有信号</string>
+    <string name="sstv_state_signal">有信号,等待图片开始…</string>
+    <string name="sstv_state_receiving">正在接收图片:第 %1$d / %2$d 行</string>
+    <string name="sstv_signal_present">有信号 · %1$.0f dB · 频偏 %2$+.1f kHz</string>
+    <string name="sstv_signal_absent">无信号 · %1$.0f dB</string>
+    <string name="sstv_auto_record">有信号时自动录音</string>
+    <string name="sstv_recording">正在录音 %1$s</string>
+    <string name="sstv_pictures_title">已收到的图片</string>
+    <string name="sstv_pictures_empty">还没有收到图片</string>
+    <string name="sstv_picture">接收到的图片</string>
+    <string name="sstv_picture_saved">图片已保存:%1$s/%2$s</string>
+    <string name="sstv_picture_not_saved">图片已收到,但保存失败</string>
+    <string name="sstv_picture_caption">%1$s · %2$s</string>
+    <string name="sstv_picture_unsaved">未保存</string>
+    <string name="sstv_decode_recording">从录音解码</string>
+    <string name="sstv_decoding">正在解码…</string>
+    <string name="sstv_decode_title">选择要解码的录音</string>
+    <string name="sstv_decode_other_file">选择其他文件…</string>
+    <string name="sstv_decode_found">从录音中解出 %1$d 张图片,已加入右侧列表</string>
+    <string name="sstv_decode_nothing">这段录音里没有找到图片</string>
+    <string name="sstv_decode_unreadable">无法读取这个文件,只支持本应用录制的 WAV 录音</string>
+    <string name="sstv_hint">Robot 36 模式 · 437 MHz 天线两臂各约 16 cm,145 MHz 约 49 cm,在室外朝向天空 · 增益建议调到最大</string>
+    <string name="status_running_airband">正在收听</string>
+
+    <string name="airband_frequency">%1$s MHz</string>
+    <string name="airband_mode_am">AM</string>
+    <string name="airband_channel">CH %1$d · %2$s</string>
+    <string name="airband_channel_number">CH %1$d</string>
+    <string name="airband_channel_manual">手动输入的频率</string>
+    <string name="airband_signal_present">有信号 · %1$.0f dB</string>
+    <string name="airband_signal_absent">无信号 · %1$.0f dB</string>
+    <string name="airband_signal_idle">未连接</string>
+    <string name="airband_signal_level">信号强度</string>
+    <string name="airband_enter_frequency">输入频率</string>
+    <string name="airband_frequency_hint">例如 118.100</string>
+    <string name="airband_record">录音</string>
+    <string name="airband_record_stop">停止录音 %1$s</string>
+    <string name="airband_record_needs_receiver">请先连接接收机再录音</string>
+    <string name="airband_record_saved">录音已保存：%1$s/%2$s</string>
+    <string name="airband_record_failed">录音保存失败</string>
+    <string name="airband_squelch">静噪（无人通话时静音）</string>
+    <string name="airband_channels_title">频道列表（CH 24–87）</string>
+    <string name="airband_hint">天线拉到约 60 cm，竖直放。收听内容请勿向他人泄露或加以利用。</string>
     <string name="status_disconnected">设备已断开</string>
     <string name="stats_format">飞机 %1$d 架 · 报文 %2$d 条（%3$.1f 条/秒）· 已接收 %4$.0f MB</string>
     <string name="stats_format_ais">船舶 %1$d 艘 · 报文 %2$d 条（%3$.1f 条/秒）· 已接收 %4$.0f MB</string>
     <string name="stats_format_aprs">电台 %1$d 个 · 数据包 %2$d 个（%3$.1f 个/秒）· 已接收 %4$.0f MB</string>
+
+    <string name="online_aircraft">联网查询</string>
+    <string name="online_notice">连接 Wi-Fi 时,会把收到的飞机地址和航班呼号发送给 adsbdb.com,查询机型、航线和照片</string>
+    <string name="aircraft_route_short">%1$s→%2$s</string>
+    <string name="aircraft_airport">%1$s %2$s(%3$s)</string>
+    <string name="detail_flight_number">航班号</string>
+    <string name="detail_airline">航空公司</string>
+    <string name="detail_origin">出发地</string>
+    <string name="detail_route_destination">目的地</string>
+    <string name="detail_owner_country">注册国</string>
+    <string name="aircraft_photo">飞机照片</string>
+    <string name="aircraft_photo_credit">照片:airport-data.com · 航线为该航班号的常用航线(adsbdb.com)</string>
 
     <string name="action_aprs_frequency">APRS 频率</string>
     <string name="aprs_frequency_value">%1$s MHz</string>

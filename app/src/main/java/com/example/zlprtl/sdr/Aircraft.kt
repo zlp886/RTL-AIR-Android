@@ -43,6 +43,41 @@ data class GeoPoint(val lat: Double, val lon: Double) {
     }
 }
 
+/** An airframe as described by the online service. Empty strings mean unknown. */
+data class OnlineAirframe(
+    val type: String,
+    val typeCode: String,
+    val manufacturer: String,
+    val registration: String,
+    val owner: String,
+    val ownerCountry: String,
+    val photoUrl: String?,
+    val thumbnailUrl: String?,
+)
+
+data class Airport(
+    val iata: String,
+    val icao: String,
+    val name: String,
+    val city: String,
+    val country: String,
+) {
+    /** The code travellers know, falling back to the four-letter one. */
+    val code: String get() = iata.ifEmpty { icao }
+}
+
+/**
+ * Where a flight goes. It is looked up by callsign in a table of scheduled routes, so it
+ * is the usual route of that flight number, not something the aircraft transmitted.
+ */
+data class FlightRoute(
+    /** The number printed on tickets, e.g. "NH106"; empty if unknown. */
+    val flightNumber: String,
+    val airline: String,
+    val origin: Airport,
+    val destination: Airport,
+)
+
 data class Aircraft(
     val icao: String,
     val callsign: String,
@@ -65,6 +100,10 @@ data class Aircraft(
     override val bearingDeg: Int? = null,
     /** Registration, type and owner from the offline database; null if the airframe is unknown. */
     val info: AircraftInfo? = null,
+    /** What the online service knows about the airframe; null if not looked up or unknown. */
+    val airframe: OnlineAirframe? = null,
+    /** The route usually flown under [callsign], from the online service; null if unknown. */
+    val route: FlightRoute? = null,
 ) : Target {
     override val id: String get() = icao
     override val position: GeoPoint? get() = if (lat != null && lon != null) GeoPoint(lat, lon) else null

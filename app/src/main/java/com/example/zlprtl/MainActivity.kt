@@ -9,15 +9,25 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
+import android.widget.TextView
 import androidx.core.widget.TextViewCompat
+import androidx.fragment.app.Fragment
+import com.example.zlprtl.ui.iss.IssFragment
 import com.example.zlprtl.databinding.ActivityMainBinding
 import com.example.zlprtl.sdr.ReceiveMode
 import com.example.zlprtl.sdr.SdrReceiver
+import com.example.zlprtl.ui.airband.AirbandFragment
+import com.example.zlprtl.ui.aircraft.AircraftFragment
+import com.example.zlprtl.ui.sstv.SstvFragment
 import com.google.android.material.color.MaterialColors
 
 class MainActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityMainBinding
+
+    // The space station screen needs no dongle, so it is not a receive mode: it is shown
+    // over whatever the receiver is doing, which carries on.
+    private var showingIss = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -41,6 +51,7 @@ class MainActivity : AppCompatActivity() {
             isAppearanceLightNavigationBars = !night
         }
 
+        showingIss = savedInstanceState?.getBoolean(STATE_SHOWING_ISS) ?: false
         setUpFeatureList()
 
         if (savedInstanceState == null) {
@@ -53,32 +64,77 @@ class MainActivity : AppCompatActivity() {
         startReceiverIfDongleAttached(intent)
     }
 
-    /** The dongle does one thing at a time: each row of the feature list is a receive mode. */
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putBoolean(STATE_SHOWING_ISS, showingIss)
+    }
+
+    /**
+     * The dongle does one thing at a time: each row of the feature list is a receive mode,
+     * except the space station information, which only computes.
+     */
     private fun setUpFeatureList() {
         val rows = mapOf(
             ReceiveMode.ADSB to binding.featureAdsb,
             ReceiveMode.AIS to binding.featureAis,
             ReceiveMode.APRS to binding.featureAprs,
+            ReceiveMode.AIRBAND to binding.featureAirband,
+            ReceiveMode.SSTV to binding.featureSstv,
         )
-        for ((mode, row) in rows) {
-            row.setOnClickListener { SdrReceiver.setMode(this, mode) }
+        val render = {
+            val selected = SdrReceiver.mode.value ?: ReceiveMode.ADSB
+            showScreenFor(selected)
+            for ((mode, row) in rows) highlight(row, !showingIss && mode == selected)
+            highlight(binding.featureIss, showingIss)
         }
-        SdrReceiver.mode.observe(this) { selected ->
-            for ((mode, row) in rows) {
-                val isSelected = mode == selected
-                row.setBackgroundResource(if (isSelected) R.drawable.bg_feature_selected else 0)
-                val color = MaterialColors.getColor(
-                    row,
-                    if (isSelected) {
-                        com.google.android.material.R.attr.colorOnPrimary
-                    } else {
-                        android.R.attr.textColorPrimary
-                    }
-                )
-                row.setTextColor(color)
-                TextViewCompat.setCompoundDrawableTintList(row, ColorStateList.valueOf(color))
+        for ((mode, row) in rows) {
+            row.setOnClickListener {
+                showingIss = false
+                SdrReceiver.setMode(this, mode)
+                // Choosing the mode already in use changes nothing the observer would see.
+                render()
             }
         }
+        binding.featureIss.setOnClickListener {
+            showingIss = true
+            render()
+        }
+        SdrReceiver.mode.observe(this) { render() }
+    }
+
+    private fun highlight(row: TextView, isSelected: Boolean) {
+        row.setBackgroundResource(if (isSelected) R.drawable.bg_feature_selected else 0)
+        val color = MaterialColors.getColor(
+            row,
+            if (isSelected) {
+                com.google.android.material.R.attr.colorOnPrimary
+            } else {
+                android.R.attr.textColorPrimary
+            }
+        )
+        row.setTextColor(color)
+        TextViewCompat.setCompoundDrawableTintList(row, ColorStateList.valueOf(color))
+    }
+
+    /** Voice and pictures have their own screens; the other modes share the map screen. */
+    private fun showScreenFor(mode: ReceiveMode) {
+        val wanted = when {
+            showingIss -> IssFragment::class.java
+            else -> screenOf(mode)
+        }
+        val current = supportFragmentManager.findFragmentById(R.id.feature_container)
+        if (current?.javaClass == wanted) return
+        supportFragmentManager.beginTransaction()
+            .setReorderingAllowed(true)
+            .replace(R.id.feature_container, wanted, null)
+            // At once, so that asking again before it has happened does not replace twice.
+            .commitNow()
+    }
+
+    private fun screenOf(mode: ReceiveMode): Class<out Fragment> = when (mode) {
+            ReceiveMode.AIRBAND -> AirbandFragment::class.java
+            ReceiveMode.SSTV -> SstvFragment::class.java
+            else -> AircraftFragment::class.java
     }
 
     /** Plugging in the dongle launches this activity; start receiving right away. */
@@ -86,5 +142,9 @@ class MainActivity : AppCompatActivity() {
         if (intent?.action == UsbManager.ACTION_USB_DEVICE_ATTACHED) {
             SdrReceiver.start(this)
         }
+    }
+
+    private companion object {
+        const val STATE_SHOWING_ISS = "showing_iss"
     }
 }

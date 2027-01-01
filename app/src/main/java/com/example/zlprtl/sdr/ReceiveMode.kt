@@ -13,6 +13,12 @@ enum class ReceiveMode(val nativeId: Int, @StringRes val runningRes: Int) {
 
     /** Amateur radio stations; the frequency depends on the region. */
     APRS(2, R.string.status_running_aprs),
+
+    /** Air traffic control voice (AM) on a channel the user picks. */
+    AIRBAND(3, R.string.status_running_airband),
+
+    /** Slow-scan television pictures (FM) from the International Space Station. */
+    SSTV(4, R.string.status_running_sstv),
 }
 
 /** A commonly used APRS frequency and the region that uses it; 1200 baud unless noted. */

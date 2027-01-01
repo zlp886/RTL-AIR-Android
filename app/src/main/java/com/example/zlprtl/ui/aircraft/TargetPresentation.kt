@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.annotation.StringRes
 import com.example.zlprtl.R
 import com.example.zlprtl.sdr.Aircraft
+import com.example.zlprtl.sdr.Airport
 import com.example.zlprtl.sdr.AprsStation
 import com.example.zlprtl.sdr.Target
 import com.example.zlprtl.sdr.Vessel
@@ -12,7 +13,7 @@ import com.example.zlprtl.sdr.Vessel
 
 /** The name shown first: what the target calls itself, falling back to its address. */
 fun Target.title(): String = when (this) {
-    is Aircraft -> callsign.ifEmpty { info?.registration.orEmpty() }.ifEmpty { icao }
+    is Aircraft -> callsign.ifEmpty { registration }.ifEmpty { icao }
     is Vessel -> name.ifEmpty { mmsi }
     is AprsStation -> name
 }
@@ -29,7 +30,10 @@ fun Target.summary(context: Context): String = when (this) {
     is Aircraft -> listOfNotNull(
         (context.getString(R.string.aircraft_emergency) + " " + squawk.orEmpty())
             .trim().takeIf { isEmergency },
-        info?.typeCode?.takeIf { it.isNotEmpty() },
+        typeCode.takeIf { it.isNotEmpty() },
+        route?.let {
+            context.getString(R.string.aircraft_route_short, it.origin.code, it.destination.code)
+        },
         if (onGround) {
             context.getString(R.string.aircraft_on_ground)
         } else {
@@ -59,14 +63,8 @@ fun Target.summary(context: Context): String = when (this) {
 
 /** The line under the title of the details panel. */
 fun Target.detailSubtitle(context: Context): String = when (this) {
-    is Aircraft -> {
-        val info = info
-        when {
-            info == null -> context.getString(R.string.aircraft_not_in_database)
-            info.typeDescription.isNotEmpty() -> info.typeDescription
-            else -> info.typeCode
-        }
-    }
+    is Aircraft -> typeDescription.ifEmpty { typeCode }
+        .ifEmpty { context.getString(R.string.aircraft_not_in_database) }
     is Vessel -> typeName(context).orEmpty()
     is AprsStation -> symbolName(context).orEmpty()
 }
@@ -98,21 +96,44 @@ private fun Target.commonRows(context: Context): List<Pair<Int, String?>> = list
     R.string.detail_seen to context.getString(R.string.aircraft_seen, ageMs / 1000),
 )
 
+// Static facts come from the offline database first; what it lacks is filled in from the
+// online lookup.
+
+private val Aircraft.registration: String
+    get() = info?.registration.orEmpty().ifEmpty { airframe?.registration.orEmpty() }
+
+private val Aircraft.typeCode: String
+    get() = info?.typeCode.orEmpty().ifEmpty { airframe?.typeCode.orEmpty() }
+
+private val Aircraft.typeDescription: String
+    get() = info?.typeDescription.orEmpty().ifEmpty {
+        airframe?.let { "${it.manufacturer} ${it.type}".trim() }.orEmpty()
+    }
+
+private fun Airport.describe(context: Context): String {
+    val place = listOf(city, name).filter { it.isNotEmpty() }.distinct().joinToString(" ")
+    return context.getString(R.string.aircraft_airport, code, place, country).trim()
+}
+
 private fun Aircraft.aircraftRows(context: Context): List<Pair<Int, String?>> {
     val info = info
-    val type = info?.let {
-        when {
-            it.typeCode.isEmpty() -> it.typeDescription
-            it.typeDescription.isEmpty() -> it.typeCode
-            else -> context.getString(R.string.aircraft_type, it.typeCode, it.typeDescription)
-        }
+    val type = when {
+        typeCode.isEmpty() -> typeDescription
+        typeDescription.isEmpty() -> typeCode
+        else -> context.getString(R.string.aircraft_type, typeCode, typeDescription)
     }
+    val owner = info?.owner.orEmpty().ifEmpty { airframe?.owner.orEmpty() }
     return listOf(
         R.string.detail_icao to icao,
         R.string.detail_callsign to callsign,
-        R.string.detail_registration to info?.registration,
+        R.string.detail_flight_number to route?.flightNumber,
+        R.string.detail_airline to route?.airline,
+        R.string.detail_origin to route?.origin?.describe(context),
+        R.string.detail_route_destination to route?.destination?.describe(context),
+        R.string.detail_registration to registration,
         R.string.detail_type to type,
-        R.string.detail_owner to info?.owner,
+        R.string.detail_owner to owner,
+        R.string.detail_owner_country to airframe?.ownerCountry,
         R.string.detail_year to info?.year,
         R.string.detail_category to
             context.getString(R.string.aircraft_military).takeIf { info?.military == true },

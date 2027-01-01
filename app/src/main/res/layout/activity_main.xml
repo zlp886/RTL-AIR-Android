@@ -67,11 +67,54 @@
             android:textAppearance="?attr/textAppearanceSubtitle2"
             app:drawableStartCompat="@drawable/ic_station"
             app:drawableTint="?android:attr/textColorPrimary" />
+
+        <TextView
+            android:id="@+id/feature_airband"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:drawablePadding="10dp"
+            android:gravity="center_vertical"
+            android:paddingHorizontal="12dp"
+            android:paddingVertical="10dp"
+            android:text="@string/feature_airband"
+            android:textAppearance="?attr/textAppearanceSubtitle2"
+            app:drawableStartCompat="@drawable/ic_voice"
+            app:drawableTint="?android:attr/textColorPrimary" />
+
+        <TextView
+            android:id="@+id/feature_sstv"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:drawablePadding="10dp"
+            android:gravity="center_vertical"
+            android:paddingHorizontal="12dp"
+            android:paddingVertical="10dp"
+            android:text="@string/feature_sstv"
+            android:textAppearance="?attr/textAppearanceSubtitle2"
+            app:drawableStartCompat="@drawable/ic_picture"
+            app:drawableTint="?android:attr/textColorPrimary" />
+
+        <!-- Not a receive mode: where the space station is and when it passes. -->
+        <TextView
+            android:id="@+id/feature_iss"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:drawablePadding="10dp"
+            android:gravity="center_vertical"
+            android:paddingHorizontal="12dp"
+            android:paddingVertical="10dp"
+            android:text="@string/feature_iss"
+            android:textAppearance="?attr/textAppearanceSubtitle2"
+            app:drawableStartCompat="@drawable/ic_orbit"
+            app:drawableTint="?android:attr/textColorPrimary" />
     </LinearLayout>
 
+    <!-- MainActivity puts the screen of the selected receive mode here. -->
     <androidx.fragment.app.FragmentContainerView
         android:id="@+id/feature_container"
-        android:name="com.example.zlprtl.ui.aircraft.AircraftFragment"
         android:layout_width="0dp"
         android:layout_height="match_parent"
         android:layout_weight="1"

@@ -51,6 +51,20 @@ public:
     // instantaneous frequency, in radians per output sample, at kOutputRate.
     template <class Sink>
     void process(const uint8_t *iq, size_t len, Sink &&sink) {
+        processComplex(iq, len, [&](float fi, float fq) {
+            // Phase difference between consecutive samples.
+            const float d = std::atan2(fq * prevI_ - fi * prevQ_, fi * prevI_ + fq * prevQ_);
+            prevI_ = fi;
+            prevQ_ = fq;
+            sink(d);
+        });
+    }
+
+    // Like process(), but hands over the filtered channel itself: the sink is called with
+    // the in-phase and quadrature parts of each sample at kOutputRate, for demodulators
+    // other than FM.
+    template <class Sink>
+    void processComplex(const uint8_t *iq, size_t len, Sink &&sink) {
         const size_t n = len / 2;
         const size_t total = carried_ + n;
         if (bufI_.size() < total) {
@@ -79,11 +93,7 @@ public:
                 fi += pi[k] * taps_[k];
                 fq += pq[k] * taps_[k];
             }
-            // Phase difference between consecutive samples.
-            const float d = std::atan2(fq * prevI_ - fi * prevQ_, fi * prevI_ + fq * prevQ_);
-            prevI_ = fi;
-            prevQ_ = fq;
-            sink(d);
+            sink(fi, fq);
         }
 
         // Keep the samples the next filter window still needs.

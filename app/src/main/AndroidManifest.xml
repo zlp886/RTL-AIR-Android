@@ -5,6 +5,9 @@
     <!-- Map tiles are downloaded from the network; reception itself works offline. -->
     <uses-permission android:name="android.permission.INTERNET" />
 
+    <!-- Online aircraft data is only fetched over Wi-Fi. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+
     <!-- Locating the receiver, for distances and for placing aircraft that are on the ground. -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />

@@ -5,8 +5,9 @@
 
 namespace {
 
-// Reads the bit fields of an AIS message. The HDLC layer delivers bytes least significant
-// bit first, so message bit i is bit (i % 8) of byte i / 8.
+// Reads the bit fields of an AIS message. Bytes go over the air least significant bit first
+// and the HDLC layer has already reassembled them; the fields are defined most significant
+// bit first, so message bit i is bit (7 - i % 8) of byte i / 8.
 class Bits {
 public:
     Bits(const uint8_t *data, size_t bytes) : data_(data), bits_(bytes * 8) {}
@@ -14,7 +15,7 @@ public:
     uint32_t u(size_t start, size_t len) const {
         uint32_t value = 0;
         for (size_t i = start; i < start + len; i++) {
-            const uint32_t bit = i < bits_ ? (data_[i / 8] >> (i % 8)) & 1u : 0u;
+            const uint32_t bit = i < bits_ ? (data_[i / 8] >> (7 - i % 8)) & 1u : 0u;
             value = (value << 1) | bit;
         }
         return value;

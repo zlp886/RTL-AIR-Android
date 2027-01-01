@@ -86,6 +86,7 @@ class AircraftFragment : Fragment() {
     private var gainSteps: List<Int> = emptyList()
     private var trails: Map<String, List<GeoPoint>> = emptyMap()
     private var receiverLocation: GeoPoint? = null
+    private var shownPhotoUrl: String? = null
 
     private val locationPermission = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
@@ -112,6 +113,7 @@ class AircraftFragment : Fragment() {
         setUpMap(savedInstanceState)
         setUpGainControls()
         setUpFrequencyControl()
+        setUpOnlineControl()
 
         viewModel.trails.observe(viewLifecycleOwner) {
             trails = it
@@ -162,7 +164,11 @@ class AircraftFragment : Fragment() {
             // Reception lives in this process, so keep the tablet awake while it runs.
             root.keepScreenOn = status.running
             binding.buttonToggle.setOnClickListener {
-                if (status.running) SdrReceiver.stop() else SdrReceiver.start(requireContext())
+                if (status.running) {
+                    SdrReceiver.stop(requireContext())
+                } else {
+                    SdrReceiver.start(requireContext())
+                }
             }
         }
         return root
@@ -262,6 +268,23 @@ class AircraftFragment : Fragment() {
         }
     }
 
+    /**
+     * ADS-B can look up online what the aircraft do not transmit: airframe, photo and route.
+     */
+    private fun setUpOnlineControl() {
+        viewModel.onlineEnabled.observe(viewLifecycleOwner) {
+            binding.checkboxOnline.isChecked = it
+        }
+        binding.checkboxOnline.setOnCheckedChangeListener { _, checked ->
+            if (checked == viewModel.onlineEnabled.value) return@setOnCheckedChangeListener
+            SdrReceiver.setOnlineEnabled(requireContext(), checked)
+            if (checked) {
+                // Say what leaves the device.
+                Toast.makeText(requireContext(), R.string.online_notice, Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
     /** The common frequencies, with manual entry as the last choice. */
     private fun showFrequencyChoices() {
         val presets = AprsFrequency.ALL
@@ -350,6 +373,7 @@ class AircraftFragment : Fragment() {
         val ui = ModeUi.of(mode)
         binding.buttonFrequency.isVisible = mode == ReceiveMode.APRS
         binding.buttonBaud.isVisible = mode == ReceiveMode.APRS
+        binding.checkboxOnline.isVisible = mode == ReceiveMode.ADSB
         binding.emptyIcon.setImageResource(ui.icon)
         // The aircraft silhouette points up; lay it on its side as if in level flight.
         binding.emptyIcon.rotation = if (mode == ReceiveMode.ADSB) 90f else 0f
@@ -589,6 +613,10 @@ class AircraftFragment : Fragment() {
     private fun renderDetails() {
         val selected = targets.firstOrNull { it.id == selectedId }
         binding.detailsPanel.isVisible = selected != null
+        val aircraft = selected as? Aircraft
+        renderPhoto(aircraft?.airframe?.let { it.thumbnailUrl ?: it.photoUrl })
+        // The sources of the online lookup are credited wherever its answers are shown.
+        binding.textOnlineCredit.isVisible = aircraft?.airframe != null || aircraft?.route != null
         if (selected == null) return
 
         binding.textDetailTitle.text = selected.title()
@@ -607,6 +635,23 @@ class AircraftFragment : Fragment() {
             val row = ItemDetailRowBinding.bind(container.getChildAt(index))
             row.textLabel.setText(label)
             if (row.textValue.text.toString() != value) row.textValue.text = value
+        }
+    }
+
+    /** Shows the photo at [url] in the details panel; null hides it. */
+    private fun renderPhoto(url: String?) {
+        if (url == shownPhotoUrl) return
+        shownPhotoUrl = url
+        binding.imagePhoto.isVisible = false
+        binding.imagePhoto.setImageDrawable(null)
+        if (url == null) return
+        PhotoLoader.load(url) { photo ->
+            // By now another aircraft may be selected, or the screen gone.
+            val binding = _binding ?: return@load
+            if (photo != null && url == shownPhotoUrl) {
+                binding.imagePhoto.setImageBitmap(photo)
+                binding.imagePhoto.isVisible = true
+            }
         }
     }
 
@@ -664,6 +709,7 @@ class AircraftFragment : Fragment() {
         receiverSource = null
         map = null
         usingFallbackStyle = false
+        shownPhotoUrl = null
         binding.mapView.onDestroy()
         super.onDestroyView()
         _binding = null
@@ -700,6 +746,9 @@ class AircraftFragment : Fragment() {
                 ReceiveMode.ADSB -> AIRCRAFT
                 ReceiveMode.AIS -> VESSEL
                 ReceiveMode.APRS -> STATION
+                // Voice and pictures have their own screens; this one is on its way out
+                // when they are chosen.
+                ReceiveMode.AIRBAND, ReceiveMode.SSTV -> AIRCRAFT
             }
 
             fun of(target: Target) = when (target) {

@@ -1,0 +1,183 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:baselineAligned="false"
+    android:orientation="horizontal"
+    tools:context=".ui.airband.AirbandFragment">
+
+    <!-- Centre: what is tuned in, the controls for it, gain underneath. -->
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_weight="1"
+        android:orientation="vertical">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:orientation="vertical"
+            android:padding="@dimen/pane_padding">
+
+            <TextView
+                android:id="@+id/text_frequency"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="monospace"
+                android:textAppearance="?attr/textAppearanceHeadline2"
+                android:textColor="?android:attr/textColorPrimary"
+                tools:text="121.825 MHz" />
+
+            <TextView
+                android:id="@+id/text_channel"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:textAppearance="?attr/textAppearanceHeadline6"
+                tools:text="CH 24 · 羽田CLR" />
+
+            <TextView
+                android:id="@+id/text_signal"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="24dp"
+                android:textAppearance="?attr/textAppearanceSubtitle1"
+                tools:text="有信号 · -32 dB" />
+
+            <ProgressBar
+                android:id="@+id/progress_signal"
+                style="?android:attr/progressBarStyleHorizontal"
+                android:layout_width="320dp"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:contentDescription="@string/airband_signal_level"
+                android:max="100"
+                tools:progress="45" />
+
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="28dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <Button
+                    android:id="@+id/button_enter_frequency"
+                    style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="16dp"
+                    android:text="@string/airband_enter_frequency" />
+
+                <Button
+                    android:id="@+id/button_record"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:minWidth="160dp"
+                    android:text="@string/airband_record" />
+            </LinearLayout>
+
+            <CheckBox
+                android:id="@+id/checkbox_squelch"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:text="@string/airband_squelch" />
+        </LinearLayout>
+
+        <!-- Gain: automatic, or a manual tuner gain step chosen with the slider. -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingHorizontal="@dimen/pane_padding">
+
+            <CheckBox
+                android:id="@+id/checkbox_auto_gain"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/gain_auto" />
+
+            <com.google.android.material.slider.Slider
+                android:id="@+id/slider_gain"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="12dp"
+                android:layout_weight="1"
+                android:contentDescription="@string/gain_manual"
+                android:stepSize="1"
+                android:valueFrom="0"
+                android:valueTo="28"
+                app:labelBehavior="gone"
+                app:tickVisible="false" />
+
+            <TextView
+                android:id="@+id/text_gain"
+                android:layout_width="72dp"
+                android:layout_height="wrap_content"
+                android:gravity="end"
+                android:textAppearance="?attr/textAppearanceBody2"
+                tools:text="49.6 dB" />
+        </LinearLayout>
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:paddingHorizontal="@dimen/pane_padding"
+            android:paddingVertical="6dp"
+            android:text="@string/airband_hint"
+            android:textAppearance="?attr/textAppearanceCaption" />
+    </LinearLayout>
+
+    <!-- Right: receiver status, connect button and the channel list. -->
+    <LinearLayout
+        android:layout_width="@dimen/aircraft_list_width"
+        android:layout_height="match_parent"
+        android:orientation="vertical"
+        android:paddingHorizontal="@dimen/pane_padding">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingVertical="8dp">
+
+            <TextView
+                android:id="@+id/text_status"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:paddingEnd="8dp"
+                android:textAppearance="?attr/textAppearanceBody2"
+                tools:ignore="RtlSymmetry"
+                tools:text="@string/status_no_device" />
+
+            <Button
+                android:id="@+id/button_toggle"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/action_start" />
+        </LinearLayout>
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:paddingBottom="4dp"
+            android:text="@string/airband_channels_title"
+            android:textAppearance="?attr/textAppearanceCaption" />
+
+        <androidx.recyclerview.widget.RecyclerView
+            android:id="@+id/recyclerview_channels"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            app:layoutManager="LinearLayoutManager"
+            tools:listitem="@layout/item_aircraft" />
+    </LinearLayout>
+</LinearLayout>
