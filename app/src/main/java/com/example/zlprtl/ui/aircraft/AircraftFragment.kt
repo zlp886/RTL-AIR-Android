@@ -80,12 +80,18 @@ class AircraftFragment : Fragment() {
     private var receiverSource: GeoJsonSource? = null
     private var usingFallbackStyle = false
 
+    // The 3D globe exists only while it is switched on; it holds a lot of graphics memory.
+    private var globe: AircraftGlobe? = null
+
     private var mode = ReceiveMode.ADSB
     private var targets: List<Target> = emptyList()
     private var selectedId: String? = null
     private var gainSteps: List<Int> = emptyList()
     private var trails: Map<String, List<GeoPoint>> = emptyMap()
     private var receiverLocation: GeoPoint? = null
+
+    // The user asked where they are: the location found next moves the map there.
+    private var centreOnNextLocation = false
     private var shownPhotoUrl: String? = null
 
     private val locationPermission = registerForActivityResult(
@@ -114,10 +120,12 @@ class AircraftFragment : Fragment() {
         setUpGainControls()
         setUpFrequencyControl()
         setUpOnlineControl()
+        setUpGlobe()
 
         viewModel.trails.observe(viewLifecycleOwner) {
             trails = it
             renderTrailsOnMap()
+            globe?.setTrails(it)
         }
         viewModel.receiverLocation.observe(viewLifecycleOwner) {
             receiverLocation = it
@@ -142,6 +150,7 @@ class AircraftFragment : Fragment() {
             adapter.submitList(it)
             binding.emptyView.isVisible = it.isEmpty()
             renderTargetsOnMap()
+            globe?.setAircraft(it.filterIsInstance<Aircraft>())
             renderDetails()
             renderStats()
         }
@@ -150,6 +159,7 @@ class AircraftFragment : Fragment() {
             adapter.selectedId = it
             renderTargetsOnMap()
             renderTrailsOnMap()
+            globe?.setSelected(it)
             renderDetails()
         }
         binding.buttonCloseDetails.setOnClickListener { viewModel.select(null) }
@@ -205,26 +215,92 @@ class AircraftFragment : Fragment() {
             }
             // Fallback when the tablet cannot locate itself: long-press where the antenna is.
             mapLibreMap.addOnMapLongClickListener { point ->
-                SdrReceiver.setReceiverLocation(
-                    requireContext(), GeoPoint(point.latitude, point.longitude)
-                )
-                Toast.makeText(requireContext(), R.string.location_set_manually, Toast.LENGTH_SHORT)
-                    .show()
+                placeReceiver(GeoPoint(point.latitude, point.longitude))
                 true
             }
         }
         binding.buttonLocate.setOnClickListener {
             receiverLocation?.let {
                 map?.animateCamera(CameraUpdateFactory.newLatLng(LatLng(it.lat, it.lon)))
+                globe?.lookAt(it)
             }
+            centreOnNextLocation = true
             requestReceiverLocation()
         }
         binding.buttonZoomIn.setOnClickListener {
-            map?.animateCamera(CameraUpdateFactory.zoomIn())
+            globe?.zoom(GLOBE_ZOOM_STEP) ?: map?.animateCamera(CameraUpdateFactory.zoomIn())
         }
         binding.buttonZoomOut.setOnClickListener {
-            map?.animateCamera(CameraUpdateFactory.zoomOut())
+            globe?.zoom(1 / GLOBE_ZOOM_STEP) ?: map?.animateCamera(CameraUpdateFactory.zoomOut())
         }
+    }
+
+    /** The user pointed at where the antenna is, on the map or on the globe. */
+    private fun placeReceiver(point: GeoPoint) {
+        SdrReceiver.setReceiverLocation(requireContext(), point)
+        Toast.makeText(requireContext(), R.string.location_set_manually, Toast.LENGTH_SHORT).show()
+    }
+
+    /**
+     * ADS-B can show the aircraft on a 3D globe, each at the altitude it reports, instead
+     * of on the flat map.
+     */
+    private fun setUpGlobe() {
+        binding.buttonGlobe.setOnClickListener {
+            viewModel.showGlobe(viewModel.globeShown.value != true)
+        }
+        binding.buttonAltitudeScale.setOnClickListener {
+            viewModel.nextAltitudeScale()
+            val scale = viewModel.altitudeScale.value ?: 1
+            val message = if (scale == 1) {
+                getString(R.string.globe_altitude_scale_true)
+            } else {
+                getString(R.string.globe_altitude_scale_notice, scale)
+            }
+            Toast.makeText(requireContext(), message, Toast.LENGTH_SHORT).show()
+        }
+        viewModel.globeShown.observe(viewLifecycleOwner) { renderMapKind() }
+        viewModel.altitudeScale.observe(viewLifecycleOwner) {
+            binding.buttonAltitudeScale.text = getString(R.string.globe_altitude_scale, it)
+            globe?.altitudeScale = it
+        }
+    }
+
+    /** Shows the flat map or the globe. Only aircraft have an altitude to show on a globe. */
+    private fun renderMapKind() {
+        val available = mode == ReceiveMode.ADSB
+        val show = available && viewModel.globeShown.value == true
+        binding.buttonGlobe.isVisible = available
+        binding.buttonGlobe.setText(if (show) R.string.globe_show_2d else R.string.globe_show_3d)
+        binding.buttonAltitudeScale.isVisible = show
+        binding.globeContainer.isVisible = show
+        binding.mapView.isVisible = !show
+        if (!show) {
+            removeGlobe()
+        } else if (globe == null) {
+            globe = AircraftGlobe(
+                requireContext(), onSelect = { viewModel.select(it) }, onReceiverPlaced = ::placeReceiver
+            ).also {
+                binding.globeContainer.addView(it.view)
+                it.altitudeScale = viewModel.altitudeScale.value ?: 1
+                it.setReceiver(receiverLocation, ModeUi.of(mode).rangeRingsKm)
+                it.setTrails(trails)
+                it.setSelected(selectedId)
+                it.setAircraft(targets.filterIsInstance<Aircraft>())
+                if (isResumed) it.onResume()
+            }
+            // Opening the globe puts the place the tablet is at in the middle.
+            centreOnNextLocation = true
+            requestReceiverLocation()
+        }
+    }
+
+    private fun removeGlobe() {
+        val globe = globe ?: return
+        this.globe = null
+        globe.onPause()
+        _binding?.globeContainer?.removeView(globe.view)
+        globe.destroy()
     }
 
     private fun setUpGainControls() {
@@ -379,6 +455,7 @@ class AircraftFragment : Fragment() {
         binding.emptyIcon.rotation = if (mode == ReceiveMode.ADSB) 90f else 0f
         binding.emptyTitle.setText(ui.emptyTitle)
         binding.emptySubtitle.setText(ui.emptySubtitle)
+        renderMapKind()
         renderReceiverOnMap()
         renderStats()
     }
@@ -416,7 +493,10 @@ class AircraftFragment : Fragment() {
         val manager = context.getSystemService(LocationManager::class.java)
         val providers = manager.getProviders(true)
         val last = providers.mapNotNull { manager.getLastKnownLocation(it) }.maxByOrNull { it.time }
-        last?.let(::onReceiverLocated)
+        // Both the last known place and the fresh one move the map, if that was asked for.
+        val centre = centreOnNextLocation
+        centreOnNextLocation = false
+        last?.let { onReceiverLocated(it, centre) }
 
         val provider = listOf(
             LocationManager.FUSED_PROVIDER, LocationManager.NETWORK_PROVIDER,
@@ -431,19 +511,20 @@ class AircraftFragment : Fragment() {
         manager.getCurrentLocation(provider, null, ContextCompat.getMainExecutor(context)) {
             if (!isAdded) return@getCurrentLocation
             if (it != null) {
-                onReceiverLocated(it)
+                onReceiverLocated(it, centre)
             } else if (last == null) {
                 Toast.makeText(context, R.string.location_unavailable, Toast.LENGTH_LONG).show()
             }
         }
     }
 
-    private fun onReceiverLocated(location: Location) {
-        val firstFix = receiverLocation == null
+    private fun onReceiverLocated(location: Location, centreAsked: Boolean) {
+        val centre = receiverLocation == null || centreAsked
         val point = GeoPoint(location.latitude, location.longitude)
         SdrReceiver.setReceiverLocation(requireContext(), point)
-        if (firstFix) {
+        if (centre) {
             map?.animateCamera(CameraUpdateFactory.newLatLng(LatLng(point.lat, point.lon)))
+            globe?.lookAt(point)
         }
     }
 
@@ -550,6 +631,7 @@ class AircraftFragment : Fragment() {
 
     /** The receiver as a dot, with range rings around it at distances that suit the mode. */
     private fun renderReceiverOnMap() {
+        globe?.setReceiver(receiverLocation, ModeUi.of(mode).rangeRingsKm)
         val source = receiverSource ?: return
         val features = JSONArray()
         receiverLocation?.let { receiver ->
@@ -666,6 +748,7 @@ class AircraftFragment : Fragment() {
             ).show()
             return
         }
+        globe?.lookAt(position)
         val map = map ?: return
         val zoom = maxOf(map.cameraPosition.zoom, FOCUS_MIN_ZOOM)
         map.animateCamera(
@@ -681,9 +764,11 @@ class AircraftFragment : Fragment() {
     override fun onResume() {
         super.onResume()
         binding.mapView.onResume()
+        globe?.onResume()
     }
 
     override fun onPause() {
+        globe?.onPause()
         binding.mapView.onPause()
         super.onPause()
     }
@@ -710,6 +795,7 @@ class AircraftFragment : Fragment() {
         map = null
         usingFallbackStyle = false
         shownPhotoUrl = null
+        removeGlobe()
         binding.mapView.onDestroy()
         super.onDestroyView()
         _binding = null
@@ -818,6 +904,9 @@ class AircraftFragment : Fragment() {
         const val DEFAULT_ZOOM = 7.5
         const val FOCUS_MIN_ZOOM = 9.0
         const val MARKER_SIZE_DP = 32
+
+        /** The zoom buttons bring the eye this much nearer to the globe, or further away. */
+        const val GLOBE_ZOOM_STEP = 0.6
 
         const val TARGET_SOURCE_ID = "targets"
         const val TARGET_LAYER_ID = "target-layer"

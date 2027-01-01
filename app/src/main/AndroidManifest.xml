@@ -24,7 +24,9 @@
         android:label="@string/app_name"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
-        android:theme="@style/Theme.ZlpRTL">
+        android:theme="@style/Theme.ZlpRTL"
+        tools:replace="android:allowBackup">
+        <!-- A library that comes with the 3D globe declares allowBackup too; ours wins. -->
         <activity
             android:name=".MainActivity"
             android:exported="true"

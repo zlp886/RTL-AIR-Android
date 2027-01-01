@@ -74,6 +74,13 @@
     <string name="sstv_picture_not_saved">图片已收到,但保存失败</string>
     <string name="sstv_picture_caption">%1$s · %2$s</string>
     <string name="sstv_picture_unsaved">未保存</string>
+    <string name="action_globe">切换平面地图 / 3D 地球</string>
+    <string name="globe_show_3d">3D</string>
+    <string name="globe_show_2d">2D</string>
+    <string name="globe_altitude_scale">高度 ×%1$d</string>
+    <string name="globe_altitude_scale_description">飞机高度的放大倍数</string>
+    <string name="globe_altitude_scale_notice">飞机高度按 %1$d 倍显示,标签上的数字是真实高度</string>
+    <string name="globe_altitude_scale_true">飞机高度按真实比例显示</string>
     <string name="sstv_decode_recording">从录音解码</string>
     <string name="sstv_decoding">正在解码…</string>
     <string name="sstv_decode_title">选择要解码的录音</string>

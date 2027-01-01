@@ -10,4 +10,8 @@
     <color name="selection_highlight">#330A66E0</color>
     <color name="aircraft_marker">#FF1F2A44</color>
     <color name="aircraft_marker_selected">#FFE53935</color>
+    <!-- On the 3D globe the background is dark, so markers and tracks are light. -->
+    <color name="globe_marker">#FFFFEA00</color>
+    <color name="globe_marker_edge">#FF1F2A44</color>
+    <color name="globe_trail">#CC0A66E0</color>
 </resources>

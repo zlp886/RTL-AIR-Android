@@ -25,12 +25,50 @@
                 android:layout_width="match_parent"
                 android:layout_height="match_parent" />
 
+            <!-- ADS-B only: holds the 3D globe while it is switched on. -->
+            <FrameLayout
+                android:id="@+id/globe_container"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:visibility="gone" />
+
             <LinearLayout
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_gravity="bottom|end"
                 android:layout_margin="@dimen/map_control_margin"
+                android:gravity="end"
                 android:orientation="vertical">
+
+                <!-- 3D only: how much higher than in reality the aircraft are drawn. -->
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/button_altitude_scale"
+                    style="@style/Widget.MaterialComponents.Button.UnelevatedButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="@dimen/map_control_size"
+                    android:layout_marginBottom="8dp"
+                    android:contentDescription="@string/globe_altitude_scale_description"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
+                    android:minWidth="0dp"
+                    android:paddingHorizontal="12dp"
+                    android:visibility="gone"
+                    tools:text="高度 ×5"
+                    tools:visibility="visible" />
+
+                <!-- ADS-B only: switches between the flat map and the 3D globe. -->
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/button_globe"
+                    style="@style/Widget.MaterialComponents.Button.UnelevatedButton"
+                    android:layout_width="@dimen/map_control_size"
+                    android:layout_height="@dimen/map_control_size"
+                    android:layout_marginBottom="8dp"
+                    android:contentDescription="@string/action_globe"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
+                    android:padding="0dp"
+                    android:text="@string/globe_show_3d"
+                    android:textSize="16sp" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/button_locate"

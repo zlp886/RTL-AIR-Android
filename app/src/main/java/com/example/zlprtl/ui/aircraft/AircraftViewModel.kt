@@ -30,4 +30,28 @@ class AircraftViewModel : ViewModel() {
     fun select(id: String?) {
         _selectedId.value = id
     }
+
+    private val _globeShown = MutableLiveData(false)
+
+    /** Whether the aircraft are shown on the 3D globe instead of the flat map. */
+    val globeShown: LiveData<Boolean> = _globeShown
+
+    fun showGlobe(shown: Boolean) {
+        _globeShown.value = shown
+    }
+
+    private val _altitudeScale = MutableLiveData(ALTITUDE_SCALES[1])
+
+    /** How many times higher than in reality the globe draws the aircraft. */
+    val altitudeScale: LiveData<Int> = _altitudeScale
+
+    /** Moves on to the next scale, starting over after the largest. */
+    fun nextAltitudeScale() {
+        val index = ALTITUDE_SCALES.indexOf(_altitudeScale.value)
+        _altitudeScale.value = ALTITUDE_SCALES[(index + 1) % ALTITUDE_SCALES.size]
+    }
+
+    private companion object {
+        val ALTITUDE_SCALES = listOf(1, 5, 10, 20)
+    }
 }

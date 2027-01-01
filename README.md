@@ -8,15 +8,25 @@
 
 Copyright (C) 2026 the zlpRTL authors.
 
-zlpRTL is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, either version 2 of the License, or (at your option) any later version. The full license text is in [LICENSE](LICENSE).
+zlpRTL is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version. The full license text is in [LICENSE](LICENSE).
 
-SPDX-License-Identifier: `GPL-2.0-or-later`
+SPDX-License-Identifier: `GPL-3.0-or-later`
 
 Third-party components keep their own licenses, listed under [Third-party components](#third-party-components).
 
+### Why version 3 of the GPL
+
+The choice of licence follows from the libraries the app is built from; it is not a matter of preference.
+
+1. The app links librtlsdr (rtl-sdr-blog), which is licensed under the GPL, version 2 or any later version. A program that includes it must be released under the GPL as a whole.
+2. The 3D globe is drawn with WorldWind Kotlin, which is licensed under the Apache License 2.0. The Free Software Foundation considers the Apache License 2.0 incompatible with version 2 of the GPL, because of its patent termination and indemnification terms, and compatible with version 3.
+3. Version 3 is therefore the only version of the GPL under which both libraries can be combined and distributed in one app. librtlsdr allows this through its "or any later version" wording.
+
+Versions of this project published before the 3D globe was added were released under `GPL-2.0-or-later`. That grant is not withdrawn for those versions; from this version on, the project is `GPL-3.0-or-later`.
+
 ### No warranty and no liability
 
-This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. To the maximum extent permitted by applicable law, the authors and contributors accept no liability for any claim, damage, loss, penalty, or legal consequence arising from the use, misuse, or inability to use this software, or from the use of any data it receives or displays. See sections 11 and 12 of the [LICENSE](LICENSE).
+This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. To the maximum extent permitted by applicable law, the authors and contributors accept no liability for any claim, damage, loss, penalty, or legal consequence arising from the use, misuse, or inability to use this software, or from the use of any data it receives or displays. See sections 15, 16 and 17 of the [LICENSE](LICENSE).
 
 ### Lawful use only
 
@@ -80,11 +90,12 @@ A sixth entry, ISS information, is not a receive mode and needs no dongle: it sh
 - ISS pictures: native C++ FM reception that follows the Doppler shift by itself, Robot 36 SSTV decoding shown line by line as it arrives, finished pictures saved as PNG to `Pictures/zlpRTL`, optional automatic audio recording while a signal is present, and decoding such a recording again later ("从录音解码")
 - ISS information: current position and ground track on the map, passes over your location for the next three days with start time, highest elevation and directions, a countdown to the next pass, and Doppler-corrected receive frequencies
 - Positions and trails on a map (MapLibre + OpenFreeMap)
+- 3D globe in ADS-B mode (WorldWind Kotlin): each aircraft is drawn at its reported altitude with a line down to the ground, the altitude can be exaggerated ×1, ×5, ×10 or ×20 so that height differences are visible, and the globe can be turned, tilted and zoomed with two fingers
 - Bundled offline aircraft database: registration, type, operator, year built, military flag
 - Automatic or manual tuner gain
 - Receiver location from the system location service, or set by long-pressing the map, used for distance and bearing
 - Optional online lookup in ADS-B mode: on Wi-Fi, the type, operator, flight number, origin and destination, and a photo of each received aircraft are looked up from the adsbdb API
-- Reception and decoding work fully offline; only the map tiles, the optional online lookup and the ISS orbit data (refreshed about twice a day) need a network connection
+- Reception and decoding work fully offline; only the map tiles, the optional online lookup and the ISS orbit data (refreshed about twice a day) need a network connection. Without a network the 3D globe shows the Earth image bundled with the app instead of the street map
 
 ### Requirements
 
@@ -103,6 +114,8 @@ A sixth entry, ISS information, is not a receive mode and needs no dongle: it sh
 
 `local.properties` is not in the repository. Android Studio generates it automatically; for command-line builds, create it yourself and set `sdk.dir`.
 
+WorldWind Kotlin is compiled with Kotlin 2.5, so the root `build.gradle.kts` puts the Kotlin Gradle plugin 2.5.0 on the build classpath, and the app module enables core library desugaring. Both are already set up; nothing needs to be installed by hand.
+
 ### Usage
 
 1. Connect the RTL-SDR with an OTG adapter and allow USB access.
@@ -110,6 +123,7 @@ A sixth entry, ISS information, is not a receive mode and needs no dongle: it sh
 3. Tap "连接" (Connect) to start receiving. The UI is currently in Chinese only.
 4. The antenna needs a clear view of the sky; a window sill or outdoors works best. AIS only works within sight of the water, and APRS stations transmit only every few minutes. The space station sends pictures only during announced events and is in view for at most about ten minutes per pass; passes that rise higher than 30° give the best pictures.
 5. Tap the locate button or long-press the map to set the receiver location.
+6. In ADS-B mode, tap "3D" to switch from the flat map to the globe and "2D" to switch back. "高度 ×5" changes how much the altitude is exaggerated; at ×1 aircraft are at their true height, which is barely visible at the scale of a map. Tap an aircraft to select it, and long-press the ground to set the receiver location.
 
 ### Project layout
 
@@ -117,7 +131,7 @@ A sixth entry, ISS information, is not a receive mode and needs no dongle: it sh
 | --- | --- |
 | `app/src/main/java/.../sdr/` | USB handling, receiver control, aircraft model and offline database |
 | `app/src/main/java/.../iss/` | Orbit calculation and orbital element download for the ISS |
-| `app/src/main/java/.../ui/aircraft/` | Map and list UI shared by ADS-B, AIS and APRS |
+| `app/src/main/java/.../ui/aircraft/` | Map and list UI shared by ADS-B, AIS and APRS; `AircraftGlobe.kt` is the 3D globe |
 | `app/src/main/java/.../ui/airband/`, `ui/sstv/`, `ui/iss/` | Airband, ISS pictures and ISS information screens |
 | `app/src/main/cpp/` | ADS-B, AIS and APRS decoders, airband AM receiver, SSTV receiver and Robot 36 decoder, JNI bridge |
 | `app/src/main/cpp/tests/` | Host test that feeds synthetic AIS, APRS, airband and SSTV signals to the decoders; `sstv_wav_tool.cpp` decodes a recording on a computer |
@@ -131,13 +145,14 @@ A sixth entry, ISS information, is not a receive mode and needs no dongle: it sh
 | --- | --- |
 | [libusb](https://github.com/libusb/libusb) | LGPL-2.1-or-later, see `app/src/main/cpp/third_party/libusb/COPYING` |
 | [rtl-sdr-blog](https://github.com/rtlsdrblog/rtl-sdr-blog) (librtlsdr fork) | GPL-2.0-or-later, see `app/src/main/cpp/third_party/rtl-sdr-blog/COPYING` |
+| [WorldWind Kotlin](https://github.com/WorldWindEarth/WorldWindKotlin) (3D globe), with the Earth imagery, star catalogue and EGM96 geoid data it bundles, and the libraries it brings in (Kotlin, kotlinx, Ktor and others) | Apache-2.0; see the upstream repository for the notices of its dependencies |
 | [MapLibre Native Android](https://github.com/maplibre/maplibre-native) | See the upstream repository |
 | Map style and tiles: [OpenFreeMap](https://openfreemap.org/) | Map data © OpenStreetMap contributors |
 | Online aircraft lookup (optional): [adsbdb](https://www.adsbdb.com), photos from [airport-data.com](https://www.airport-data.com) | Route data may be displayed but not copied into other databases |
 | ISS orbital elements: [CelesTrak](https://celestrak.org) | See the CelesTrak site for its terms of use |
 | Aircraft database: [tar1090-db](https://github.com/wiedehopf/tar1090-db) (Mictronics data) | See the upstream repository |
 
-The app statically links librtlsdr, which is why the project as a whole is released under the GPL.
+The app statically links librtlsdr, which is why the project as a whole is released under the GPL, and it includes WorldWind Kotlin, which is why that is version 3 or later; see [Why version 3 of the GPL](#why-version-3-of-the-gpl).
 
 ---
 
@@ -169,6 +184,7 @@ zlpRTL は、USB OTG でスマートフォンやタブレットに接続した R
 - ISS 画像:ドップラーシフトを自動で追従するネイティブ C++ の FM 受信、Robot 36 方式の SSTV デコード(受信しながら 1 行ずつ表示)、完成した画像を PNG として `Pictures/zlpRTL` に保存、信号がある間だけ音声を自動録音する機能(任意)、録音からの再デコード(「从录音解码」)
 - ISS 情報:現在位置と地上軌跡の地図表示、今後 3 日間の受信地点上空の通過予報(開始時刻、最大仰角、方位)、次の通過までのカウントダウン、ドップラー補正後の受信周波数
 - 位置と航跡を地図に表示(MapLibre + OpenFreeMap)
+- ADS-B モードの 3D 地球儀表示(WorldWind Kotlin):各航空機を通報された高度の位置に表示し、地表まで線を引きます。高度差が分かるよう、高度を 1 倍・5 倍・10 倍・20 倍に強調できます。地球儀は 2 本指で回転、傾き、拡大縮小ができます。ネットワークがないときは、街路地図の代わりに同梱の地球画像を表示します
 - オフライン航空機データベースを同梱:登録記号、機種、運航者、製造年、軍用機フラグ
 - チューナーゲインの自動/手動設定
 - 受信地点は端末の位置情報、または地図の長押しで設定でき、距離と方位の計算に使用
@@ -192,6 +208,8 @@ zlpRTL は、USB OTG でスマートフォンやタブレットに接続した R
 
 `local.properties` はリポジトリに含まれていません。Android Studio が自動生成します。コマンドラインでビルドする場合は自分で作成し、`sdk.dir` を設定してください。
 
+WorldWind Kotlin は Kotlin 2.5 でビルドされているため、ルートの `build.gradle.kts` で Kotlin Gradle プラグイン 2.5.0 をビルドのクラスパスに加え、app モジュールでコアライブラリのデシュガーを有効にしています。どちらも設定済みで、手作業は不要です。
+
 ### 使い方
 
 1. OTG アダプターで RTL-SDR を接続し、USB アクセスを許可します。
@@ -199,6 +217,7 @@ zlpRTL は、USB OTG でスマートフォンやタブレットに接続した R
 3. 「连接」(接続)をタップして受信を開始します。UI は現在中国語のみです。
 4. アンテナは空が見える場所に置いてください。窓際や屋外が最適です。AIS は海や港が見通せる場所でないと受信できず、APRS 局の送信は数分おきです。ISS が画像を送信するのは告知されたイベントの期間だけで、1 回の通過で見えるのは長くても 10 分ほどです。最大仰角が 30° を超える通過が最もきれいに受信できます。
 5. 位置ボタンをタップするか地図を長押しして、受信地点を設定します。
+6. ADS-B モードで「3D」をタップすると平面地図から地球儀に切り替わり、「2D」で戻ります。「高度 ×5」で高度の強調倍率を変えられます。1 倍は実際の高さで、地図の縮尺ではほとんど見分けられません。航空機をタップすると選択でき、地表を長押しすると受信地点を設定できます。
 
 ### プロジェクト構成
 
@@ -206,7 +225,7 @@ zlpRTL は、USB OTG でスマートフォンやタブレットに接続した R
 | --- | --- |
 | `app/src/main/java/.../sdr/` | USB 処理、受信機制御、航空機モデル、オフラインデータベース |
 | `app/src/main/java/.../iss/` | ISS の軌道計算と軌道要素の取得 |
-| `app/src/main/java/.../ui/aircraft/` | ADS-B・AIS・APRS 共通の地図とリストの UI |
+| `app/src/main/java/.../ui/aircraft/` | ADS-B・AIS・APRS 共通の地図とリストの UI。`AircraftGlobe.kt` が 3D 地球儀 |
 | `app/src/main/java/.../ui/airband/`、`ui/sstv/`、`ui/iss/` | エアバンド、ISS 画像、ISS 情報の画面 |
 | `app/src/main/cpp/` | ADS-B・AIS・APRS デコーダー、エアバンド AM 受信部、SSTV 受信部と Robot 36 デコーダー、JNI ブリッジ |
 | `app/src/main/cpp/tests/` | 合成した AIS・APRS・エアバンド・SSTV 信号でデコーダーを検証するホストテスト |
@@ -215,6 +234,8 @@ zlpRTL は、USB OTG でスマートフォンやタブレットに接続した R
 | `tools/build_aircraft_db.py` | tar1090-db からオフラインデータベースを生成するスクリプト |
 
 サードパーティコンポーネントとそのライセンスは [Third-party components](#third-party-components) を参照してください。
+
+ライセンスが GPL バージョン 3 以降である理由:同梱の librtlsdr は GPL(バージョン 2 以降)で、アプリ全体を GPL で公開する必要があります。3D 地球儀に使う WorldWind Kotlin は Apache License 2.0 で、これは GPL バージョン 2 とは両立せず、バージョン 3 とは両立します。そのため、両方を 1 つのアプリに含めて配布できるのは GPL バージョン 3 以降だけです。正文は冒頭の [Why version 3 of the GPL](#why-version-3-of-the-gpl) です。
 
 ---
 
@@ -246,6 +267,7 @@ zlpRTL 是一个 Android 应用:把 RTL-SDR 接收器通过 USB OTG 插到手机
 - 空间站图片:原生 C++ FM 接收,自动跟踪多普勒频移,Robot 36 制式 SSTV 解码,边收边逐行显示,收完的图片以 PNG 保存到 `Pictures/zlpRTL`,可选在有信号时自动录音,之后可以用"从录音解码"把录音重新解成图片
 - 空间站信息:在地图上显示当前位置和星下点轨迹,未来三天飞过接收点上空的预报(开始时间、最高仰角、方向),距下次过境的倒计时,多普勒修正后的接收频率
 - 在地图上显示位置与航迹(MapLibre + OpenFreeMap)
+- ADS-B 模式的 3D 地球视图(WorldWind Kotlin):每架飞机画在它报告的高度上,并有一条线连到地面;高度可以放大 1、5、10、20 倍,方便看出高低差别;地球可以用两根手指旋转、倾斜和缩放。没有网络时显示应用自带的地球图像,不显示街道地图
 - 内置离线飞机数据库:注册号、机型、运营人、出厂年份、是否军用
 - 自动或手动增益调节
 - 接收点可用系统定位,也可长按地图手动设置,用于计算距离与方位
@@ -269,6 +291,8 @@ zlpRTL 是一个 Android 应用:把 RTL-SDR 接收器通过 USB OTG 插到手机
 
 `local.properties` 不在仓库中,Android Studio 会自动生成;命令行构建时请自行创建并写入 `sdk.dir`。
 
+WorldWind Kotlin 是用 Kotlin 2.5 编译的,所以根目录的 `build.gradle.kts` 把 Kotlin Gradle 插件 2.5.0 加入了构建类路径,app 模块开启了核心库脱糖。两项都已配置好,不需要手动安装任何东西。
+
 ### 使用
 
 1. 用 OTG 线把 RTL-SDR 接到设备上,并允许 USB 访问。
@@ -276,6 +300,7 @@ zlpRTL 是一个 Android 应用:把 RTL-SDR 接收器通过 USB OTG 插到手机
 3. 点击"连接"开始接收。
 4. 天线要能看到天空,放在窗边或室外效果最好。AIS 要在能看到海面或港口的地方才收得到,APRS 电台每隔几分钟才发一次。空间站只在公告的活动期间发送图片,每次过境最多能看到十分钟左右,最高仰角超过 30° 的过境效果最好。
 5. 点击定位按钮或长按地图来设置接收点。
+6. ADS-B 模式下点击"3D"从平面地图切换到地球,点击"2D"切回。"高度 ×5"用来改变高度的放大倍数;1 倍是真实高度,在地图的比例下几乎看不出来。点击飞机可以选中它,长按地面可以设置接收点。
 
 ### 项目结构
 
@@ -283,7 +308,7 @@ zlpRTL 是一个 Android 应用:把 RTL-SDR 接收器通过 USB OTG 插到手机
 | --- | --- |
 | `app/src/main/java/.../sdr/` | USB 管理、接收器控制、飞机数据模型与离线数据库 |
 | `app/src/main/java/.../iss/` | 空间站轨道计算与轨道根数下载 |
-| `app/src/main/java/.../ui/aircraft/` | ADS-B、AIS、APRS 共用的地图与列表界面 |
+| `app/src/main/java/.../ui/aircraft/` | ADS-B、AIS、APRS 共用的地图与列表界面;`AircraftGlobe.kt` 是 3D 地球 |
 | `app/src/main/java/.../ui/airband/`、`ui/sstv/`、`ui/iss/` | 航空无线、空间站图片、空间站信息界面 |
 | `app/src/main/cpp/` | ADS-B、AIS、APRS 解码器,航空无线 AM 接收,SSTV 接收与 Robot 36 解码,JNI 桥接 |
 | `app/src/main/cpp/tests/` | 用模拟的 AIS、APRS、航空无线、SSTV 信号验证解码器的主机测试 |
@@ -292,3 +317,5 @@ zlpRTL 是一个 Android 应用:把 RTL-SDR 接收器通过 USB OTG 插到手机
 | `tools/build_aircraft_db.py` | 从 tar1090-db 生成离线数据库的脚本 |
 
 第三方组件及其许可证见 [Third-party components](#third-party-components)。
+
+为什么用 GPL 第 3 版或更高版本:应用里的 librtlsdr 采用 GPL(第 2 版或更高版本),所以整个应用必须以 GPL 发布。3D 地球用的 WorldWind Kotlin 采用 Apache License 2.0,它与 GPL 第 2 版不兼容,与第 3 版兼容。因此能把这两个库放进同一个应用并分发的,只有 GPL 第 3 版或更高版本。以开头的英文 [Why version 3 of the GPL](#why-version-3-of-the-gpl) 为准。

@@ -37,6 +37,8 @@ android {
         }
     }
     compileOptions {
+        // Required by the WorldWind 3D globe library.
+        isCoreLibraryDesugaringEnabled = true
         sourceCompatibility = JavaVersion.VERSION_11
         targetCompatibility = JavaVersion.VERSION_11
     }
@@ -58,6 +60,8 @@ dependencies {
     implementation(libs.maplibre.android)
     implementation(libs.androidx.recyclerview)
     implementation(libs.material)
+    implementation(libs.worldwind)
+    coreLibraryDesugaring(libs.desugar.jdk.libs)
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.espresso.core)
     androidTestImplementation(libs.androidx.junit)
